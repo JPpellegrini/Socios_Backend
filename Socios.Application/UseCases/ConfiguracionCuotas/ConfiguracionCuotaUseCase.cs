@@ -1,6 +1,8 @@
 using Socios.Application.DTOs;
 using Socios.Application.Exceptions;
 using Socios.Application.Interfaces;
+using Socios.Application.UseCases.Cuotas;
+using Socios.Domain.Entities;
 
 namespace Socios.Application.UseCases.ConfiguracionCuotas
 {
@@ -12,19 +14,23 @@ namespace Socios.Application.UseCases.ConfiguracionCuotas
     {
         private readonly ITipoCuotaRepository _tiposCuota;
         private readonly ITipoPlanRepository _tiposPlan;
+        private readonly ISocioRepository _socios;
         private readonly IUnitOfWork _unitOfWork;
 
         // Conceptos que este caso de uso maneja.
         private const string ConceptoSocio = "SOCIO";
         private const string ConceptoSepelio = "SEPELIO";
+        private const string SepelioSi = "SI";
 
         public ConfiguracionCuotaUseCase(
             ITipoCuotaRepository tiposCuota,
             ITipoPlanRepository tiposPlan,
+            ISocioRepository socios,
             IUnitOfWork unitOfWork)
         {
             _tiposCuota = tiposCuota;
             _tiposPlan = tiposPlan;
+            _socios = socios;
             _unitOfWork = unitOfWork;
         }
 
@@ -57,26 +63,22 @@ namespace Socios.Application.UseCases.ConfiguracionCuotas
         ///   - Tiene que ser del concepto SEPELIO.
         ///   - Tiene que ser la cuota "hasta el tope" (Tiene_EdadTope = true): la cuota
         ///     "más de" no tiene tope propio y se edita por su propio endpoint.
+        ///   - El tope de edad tiene que estar entre 55 y 85 años (lo valida el DTO).
+        ///   - El importe no puede superar al de la cuota "más de" del mismo plan.
         /// Cambia el importe (en tipo_cuotas) y el tope de edad (en el plan asociado, en
         /// tipo_planes), y actualiza la fecha de última modificación. Todo en una sola
         /// transacción.
         ///
         /// El tope se guarda una sola vez acá: la cuota "más de" del mismo plan lo hereda,
         /// así que este cambio también corre la frontera que muestra el "MAS DE n".
+        /// Antes de guardar, el cliente puede ver el impacto con <see cref="SimularSepelioHastaAsync"/>.
         /// </summary>
         public async Task ModificarSepelioHastaAsync(SepelioHastaModificarDto dto)
         {
             // Trackeado, para poder modificarlo y que la unidad de trabajo lo confirme.
-            var tipoCuota = await _tiposCuota.ObtenerPorIdAsync(dto.Id_TipoCuota!.Value)
-                ?? throw new RecursoNoEncontradoException("No se encontró el tipo de cuota solicitado.");
-
-            // Regla de negocio: este endpoint solo edita cuotas de SEPELIO...
-            if (tipoCuota.Concepto != ConceptoSepelio)
-                throw new ReglaNegocioException("Solo se puede modificar el importe y el tope de cuotas del concepto SEPELIO.");
-
-            // ...y específicamente la cuota "hasta el tope" (la que tiene el límite de edad).
-            if (!tipoCuota.Tiene_EdadTope)
-                throw new ReglaNegocioException("Esta es la cuota 'más de' (sin tope propio): se modifica por el endpoint que solo cambia el importe.");
+            var tipoCuota = await ObtenerCuotaSepelioAsync(dto.Id_TipoCuota!.Value, conTope: true);
+            var (_, masDe) = await ObtenerTramosDelPlanAsync(tipoCuota.Id_TipoCuota);
+            ValidarCoherenciaImportes(dto.Importe!.Value, masDe.TipoCuota.Importe);
 
             // El tope vive en el plan asociado a esta cuota (relación 1 a 1).
             var tipoPlan = await _tiposPlan.ObtenerPorTipoCuotaAsync(tipoCuota.Id_TipoCuota)
@@ -90,6 +92,20 @@ namespace Socios.Application.UseCases.ConfiguracionCuotas
         }
 
         /// <summary>
+        /// Simula el cambio de la cuota de SEPELIO "hasta el tope" (importe y tope) sin guardar
+        /// nada: mismas validaciones que <see cref="ModificarSepelioHastaAsync"/> e impacto sobre
+        /// los socios del plan.
+        /// </summary>
+        public async Task<SimulacionSepelioDto> SimularSepelioHastaAsync(SepelioHastaModificarDto dto)
+        {
+            var tipoCuota = await ObtenerCuotaSepelioAsync(dto.Id_TipoCuota!.Value, conTope: true);
+            var (hasta, masDe) = await ObtenerTramosDelPlanAsync(tipoCuota.Id_TipoCuota);
+            ValidarCoherenciaImportes(dto.Importe!.Value, masDe.TipoCuota.Importe);
+
+            return await SimularAsync(hasta, masDe, dto.EdadTope!.Value, dto.Importe!.Value, masDe.TipoCuota.Importe);
+        }
+
+        /// <summary>
         /// Modifica la cuota de SEPELIO "más de" (sin tope propio). Reglas:
         ///   - El tipo de cuota tiene que existir.
         ///   - Tiene que ser del concepto SEPELIO.
@@ -97,25 +113,151 @@ namespace Socios.Application.UseCases.ConfiguracionCuotas
         ///     tope" se edita por su propio endpoint (que además cambia la edad).
         /// Solo cambia el importe y actualiza la fecha de última modificación. La edad no se
         /// toca: va desde el tope de su cuota hermana hasta el infinito.
+        /// El importe no puede ser menor al de la cuota "hasta el tope" del mismo plan.
         /// </summary>
         public async Task ModificarSepelioMasDeAsync(SepelioMasDeModificarDto dto)
         {
             // Trackeado, para poder modificarlo y que la unidad de trabajo lo confirme.
-            var tipoCuota = await _tiposCuota.ObtenerPorIdAsync(dto.Id_TipoCuota!.Value)
-                ?? throw new RecursoNoEncontradoException("No se encontró el tipo de cuota solicitado.");
-
-            // Regla de negocio: este endpoint solo edita cuotas de SEPELIO...
-            if (tipoCuota.Concepto != ConceptoSepelio)
-                throw new ReglaNegocioException("Solo se puede modificar el importe de cuotas del concepto SEPELIO.");
-
-            // ...y específicamente la cuota "más de" (sin tope de edad propio).
-            if (tipoCuota.Tiene_EdadTope)
-                throw new ReglaNegocioException("Esta es la cuota 'hasta el tope': se modifica por el endpoint que también cambia la edad.");
+            var tipoCuota = await ObtenerCuotaSepelioAsync(dto.Id_TipoCuota!.Value, conTope: false);
+            var (hasta, _) = await ObtenerTramosDelPlanAsync(tipoCuota.Id_TipoCuota);
+            ValidarCoherenciaImportes(hasta.TipoCuota.Importe, dto.Importe!.Value);
 
             tipoCuota.Importe = dto.Importe!.Value;
             tipoCuota.Fecha_ultimamodif = DateTime.Now;
 
             await _unitOfWork.GuardarCambiosAsync();
+        }
+
+        /// <summary>
+        /// Simula el cambio de importe de la cuota de SEPELIO "más de" sin guardar nada: mismas
+        /// validaciones que <see cref="ModificarSepelioMasDeAsync"/> e impacto sobre los socios del
+        /// plan (el tope no cambia, así que nadie cambia de tramo; cambia la recaudación).
+        /// </summary>
+        public async Task<SimulacionSepelioDto> SimularSepelioMasDeAsync(SepelioMasDeModificarDto dto)
+        {
+            var tipoCuota = await ObtenerCuotaSepelioAsync(dto.Id_TipoCuota!.Value, conTope: false);
+            var (hasta, masDe) = await ObtenerTramosDelPlanAsync(tipoCuota.Id_TipoCuota);
+            ValidarCoherenciaImportes(hasta.TipoCuota.Importe, dto.Importe!.Value);
+
+            return await SimularAsync(hasta, masDe, hasta.EdadTope!.Value, hasta.TipoCuota.Importe, dto.Importe!.Value);
+        }
+
+        // ---------------------------------------------------------------- Auxiliares de sepelio
+
+        /// <summary>
+        /// Trae el tipo de cuota (trackeado) y valida que sea de SEPELIO y del tramo esperado:
+        /// "hasta el tope" (conTope = true) o "más de" (conTope = false).
+        /// </summary>
+        private async Task<TipoCuota> ObtenerCuotaSepelioAsync(int idTipoCuota, bool conTope)
+        {
+            var tipoCuota = await _tiposCuota.ObtenerPorIdAsync(idTipoCuota)
+                ?? throw new RecursoNoEncontradoException("No se encontró el tipo de cuota solicitado.");
+
+            // Regla de negocio: estos endpoints solo trabajan con cuotas de SEPELIO...
+            if (tipoCuota.Concepto != ConceptoSepelio)
+                throw new ReglaNegocioException(conTope
+                    ? "Solo se puede modificar el importe y el tope de cuotas del concepto SEPELIO."
+                    : "Solo se puede modificar el importe de cuotas del concepto SEPELIO.");
+
+            // ...y con el tramo que corresponde a cada endpoint.
+            if (conTope && !tipoCuota.Tiene_EdadTope)
+                throw new ReglaNegocioException("Esta es la cuota 'más de' (sin tope propio): se modifica por el endpoint que solo cambia el importe.");
+            if (!conTope && tipoCuota.Tiene_EdadTope)
+                throw new ReglaNegocioException("Esta es la cuota 'hasta el tope': se modifica por el endpoint que también cambia la edad.");
+
+            return tipoCuota;
+        }
+
+        /// <summary>
+        /// Los dos tramos ("hasta" y "más de") del plan al que pertenece el tipo de cuota, con su
+        /// tipo de cuota incluido.
+        /// </summary>
+        private async Task<(TipoPlan Hasta, TipoPlan MasDe)> ObtenerTramosDelPlanAsync(int idTipoCuota)
+        {
+            var planes = await _tiposPlan.ObtenerSepelioAsync();
+            var propio = planes.FirstOrDefault(p => p.Id_TipoCuota == idTipoCuota)
+                ?? throw new InvalidOperationException("La cuota de sepelio no tiene un plan asociado.");
+
+            var delPlan = planes.Where(p => p.Tipo_Plan == propio.Tipo_Plan).ToList();
+            var hasta = delPlan.FirstOrDefault(p => p.EdadTope.HasValue);
+            var masDe = delPlan.FirstOrDefault(p => !p.EdadTope.HasValue);
+            if (hasta is null || masDe is null)
+                throw new ReglaNegocioException($"El plan '{propio.Tipo_Plan}' no tiene la configuración de sepelio completa (tramos hasta / más de).");
+
+            return (hasta, masDe);
+        }
+
+        /// <summary>
+        /// Regla de negocio: la cuota "más de" siempre tiene que ser igual o mayor que la
+        /// "hasta el tope" del mismo plan.
+        /// </summary>
+        private static void ValidarCoherenciaImportes(decimal importeHasta, decimal importeMasDe)
+        {
+            if (importeMasDe < importeHasta)
+            {
+                // Formato argentino fijo, sin depender de la configuración regional del servidor.
+                var ar = new System.Globalization.CultureInfo("es-AR");
+                throw new ReglaNegocioException(
+                    $"La cuota 'más de' ($ {importeMasDe.ToString("N2", ar)}) no puede ser menor que la cuota " +
+                    $"'hasta el tope' ($ {importeHasta.ToString("N2", ar)}) del mismo plan.");
+            }
+        }
+
+        /// <summary>
+        /// Impacto del cambio sobre los socios ACTIVOS con sepelio del plan, a hoy. Usa la misma
+        /// población (ObtenerActivosParaCuotasAsync) y las mismas reglas de edad y tramo
+        /// (<see cref="TramoSepelio"/>) que la generación de cuotas.
+        /// </summary>
+        private async Task<SimulacionSepelioDto> SimularAsync(TipoPlan hasta, TipoPlan masDe,
+            int topeNuevo, decimal importeHastaNuevo, decimal importeMasDeNuevo)
+        {
+            var hoy = DateTime.Today;
+            var plan = hasta.Tipo_Plan;
+            var topeActual = hasta.EdadTope!.Value;
+
+            // Mismo criterio que la generación: sepelio "SI" sin distinguir mayúsculas y plan normalizado.
+            var sociosDelPlan = (await _socios.ObtenerActivosParaCuotasAsync())
+                .Where(s => string.Equals(s.Sepelio, SepelioSi, StringComparison.OrdinalIgnoreCase)
+                            && s.Plan?.Trim().ToUpperInvariant() == plan)
+                .ToList();
+
+            var resultado = new SimulacionSepelioDto
+            {
+                Plan = plan,
+                TopeActual = topeActual,
+                TopeNuevo = topeNuevo,
+                ImporteHastaActual = hasta.TipoCuota.Importe,
+                ImporteHastaNuevo = importeHastaNuevo,
+                ImporteMasDeActual = masDe.TipoCuota.Importe,
+                ImporteMasDeNuevo = importeMasDeNuevo,
+                SociosSinNacimiento = sociosDelPlan.Count(s => s.Nacimiento is null)
+            };
+
+            foreach (var socio in sociosDelPlan.Where(s => s.Nacimiento is not null))
+            {
+                var edad = TramoSepelio.CalcularEdad(socio.Nacimiento!.Value, hoy);
+                var hastaActual = TramoSepelio.CorrespondeHasta(edad, topeActual);
+                var hastaNuevo = TramoSepelio.CorrespondeHasta(edad, topeNuevo);
+
+                resultado.SociosDelPlan++;
+                if (hastaActual) resultado.SociosHastaActual++; else resultado.SociosMasDeActual++;
+                if (hastaNuevo) resultado.SociosHastaNuevo++; else resultado.SociosMasDeNuevo++;
+
+                resultado.RecaudacionMensualActual += hastaActual ? resultado.ImporteHastaActual : resultado.ImporteMasDeActual;
+                resultado.RecaudacionMensualNueva += hastaNuevo ? importeHastaNuevo : importeMasDeNuevo;
+
+                if (hastaActual != hastaNuevo)
+                    resultado.CambiosDeTramo.Add(new SocioCambioTramoDto
+                    {
+                        IdSocio = socio.IdSocio,
+                        Edad = edad,
+                        TramoActual = hastaActual ? SimulacionSepelioDto.TramoHasta : SimulacionSepelioDto.TramoMasDe,
+                        TramoNuevo = hastaNuevo ? SimulacionSepelioDto.TramoHasta : SimulacionSepelioDto.TramoMasDe
+                    });
+            }
+
+            resultado.CambiosDeTramo = resultado.CambiosDeTramo.OrderBy(c => c.Edad).ThenBy(c => c.IdSocio).ToList();
+            return resultado;
         }
     }
 }

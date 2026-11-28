@@ -54,9 +54,11 @@ namespace Socios.Api.Controllers
         /// Modifica la cuota de SEPELIO "hasta el tope": importe + tope de edad. La fecha de
         /// última modificación se actualiza automáticamente. El tope editado también corre la
         /// frontera que muestra la cuota "más de" del mismo plan.
-        ///   - Validaciones de formato                    → 400 (via [ApiController]).
-        ///   - Tipo de cuota inexistente                  → 404 (RecursoNoEncontradoException).
-        ///   - No es SEPELIO, o es la cuota "más de"       → 409 (ReglaNegocioException).
+        ///   - Validaciones de formato (tope fuera de 55 a 85) → 400 (via [ApiController]).
+        ///   - Tipo de cuota inexistente                       → 404 (RecursoNoEncontradoException).
+        ///   - No es SEPELIO, es la cuota "más de", o el importe supera al de la
+        ///     cuota "más de" del mismo plan                   → 409 (ReglaNegocioException).
+        /// Antes de llamarlo, el cliente puede mostrar el impacto con simular-sepelio-con-tope.
         /// </summary>
         [HttpPut("modificar-sepelio-con-tope")]
         public async Task<IActionResult> ModificarSepelioHastaAsync([FromBody] SepelioHastaModificarDto dto)
@@ -71,7 +73,8 @@ namespace Socios.Api.Controllers
         /// La fecha de última modificación se actualiza automáticamente.
         ///   - Validaciones de formato                       → 400 (via [ApiController]).
         ///   - Tipo de cuota inexistente                     → 404 (RecursoNoEncontradoException).
-        ///   - No es SEPELIO, o es la cuota "hasta el tope"   → 409 (ReglaNegocioException).
+        ///   - No es SEPELIO, es la cuota "hasta el tope", o el importe es menor
+        ///     al de la cuota "hasta" del mismo plan             → 409 (ReglaNegocioException).
         /// </summary>
         [HttpPut("modificar-sepelio-sin-tope")]
         public async Task<IActionResult> ModificarSepelioMasDeAsync([FromBody] SepelioMasDeModificarDto dto)
@@ -79,6 +82,34 @@ namespace Socios.Api.Controllers
             await _configuracionCuotaUseCase.ModificarSepelioMasDeAsync(dto);
 
             return Ok(new { mensaje = "La cuota de sepelio (más de) fue modificada correctamente." });
+        }
+
+        /// <summary>
+        /// Simula, SIN GUARDAR, el cambio de la cuota de SEPELIO "hasta el tope" (mismo cuerpo que
+        /// modificar-sepelio-con-tope): socios activos del plan que cambiarían de tramo y
+        /// recaudación mensual estimada antes y después. Pensado para mostrar el impacto y pedir
+        /// confirmación antes de llamar a modificar-sepelio-con-tope.
+        ///   - Validaciones de formato (tope fuera de 55 a 85, importe negativo) → 400.
+        ///   - Tipo de cuota inexistente                                       → 404.
+        ///   - No es SEPELIO "hasta", o el importe supera al de la cuota "más de" → 409.
+        /// </summary>
+        [HttpPost("simular-sepelio-con-tope")]
+        public async Task<IActionResult> SimularSepelioHastaAsync([FromBody] SepelioHastaModificarDto dto)
+        {
+            return Ok(await _configuracionCuotaUseCase.SimularSepelioHastaAsync(dto));
+        }
+
+        /// <summary>
+        /// Simula, SIN GUARDAR, el cambio de importe de la cuota de SEPELIO "más de" (mismo cuerpo
+        /// que modificar-sepelio-sin-tope): recaudación mensual estimada antes y después.
+        ///   - Validaciones de formato                                          → 400.
+        ///   - Tipo de cuota inexistente                                        → 404.
+        ///   - No es SEPELIO "más de", o el importe es menor al de la cuota "hasta" → 409.
+        /// </summary>
+        [HttpPost("simular-sepelio-sin-tope")]
+        public async Task<IActionResult> SimularSepelioMasDeAsync([FromBody] SepelioMasDeModificarDto dto)
+        {
+            return Ok(await _configuracionCuotaUseCase.SimularSepelioMasDeAsync(dto));
         }
     }
 }

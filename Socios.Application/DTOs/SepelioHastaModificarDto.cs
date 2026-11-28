@@ -20,8 +20,12 @@ namespace Socios.Application.DTOs
         [Range(0, double.MaxValue, ErrorMessage = "El importe no puede ser negativo.")]
         public decimal? Importe { get; set; }
 
+        /// <summary>Rango permitido para el tope de edad (definido con el área usuaria).</summary>
+        public const int EdadTopeMinima = 55;
+        public const int EdadTopeMaxima = 85;
+
         [Required(ErrorMessage = "El tope de edad es obligatorio.")]
-        [Range(1, int.MaxValue, ErrorMessage = "El tope de edad debe ser mayor a cero.")]
+        [Range(EdadTopeMinima, EdadTopeMaxima, ErrorMessage = "El tope de edad debe estar entre 55 y 85 años.")]
         public int? EdadTope { get; set; }
     }
 }

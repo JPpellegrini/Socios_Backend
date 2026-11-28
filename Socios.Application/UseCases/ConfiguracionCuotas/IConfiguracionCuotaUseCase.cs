@@ -24,5 +24,17 @@ namespace Socios.Application.UseCases.ConfiguracionCuotas
         /// Actualiza la fecha de última modificación.
         /// </summary>
         Task ModificarSepelioMasDeAsync(SepelioMasDeModificarDto dto);
+
+        /// <summary>
+        /// Simula, sin guardar, el cambio de la cuota de SEPELIO "hasta el tope" (importe y tope):
+        /// socios que cambian de tramo y recaudación mensual estimada antes y después.
+        /// </summary>
+        Task<SimulacionSepelioDto> SimularSepelioHastaAsync(SepelioHastaModificarDto dto);
+
+        /// <summary>
+        /// Simula, sin guardar, el cambio de importe de la cuota de SEPELIO "más de":
+        /// recaudación mensual estimada antes y después.
+        /// </summary>
+        Task<SimulacionSepelioDto> SimularSepelioMasDeAsync(SepelioMasDeModificarDto dto);
     }
 }

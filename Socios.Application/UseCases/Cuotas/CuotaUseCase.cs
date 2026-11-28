@@ -471,7 +471,7 @@ namespace Socios.Application.UseCases.Cuotas
 
             // "hasta el tope" incluye la edad igual al tope; recién por encima pasa a "más de".
             motivo = null;
-            return edad <= tramoHasta.EdadTope!.Value ? tramoHasta.TipoCuota : tramoMasDe.TipoCuota;
+            return TramoSepelio.CorrespondeHasta(edad, tramoHasta.EdadTope!.Value) ? tramoHasta.TipoCuota : tramoMasDe.TipoCuota;
         }
 
         /// <summary>Arma una cuota nueva en estado PENDIENTE, sin movimiento asociado.</summary>
@@ -493,12 +493,8 @@ namespace Socios.Application.UseCases.Cuotas
             };
         }
 
-        /// <summary>Edad en años cumplidos a la fecha indicada.</summary>
-        private static int CalcularEdad(DateTime nacimiento, DateTime referencia)
-        {
-            var edad = referencia.Year - nacimiento.Year;
-            if (nacimiento.Date > referencia.AddYears(-edad)) edad--;
-            return edad;
-        }
+        /// <summary>Edad en años cumplidos a la fecha indicada (regla compartida en <see cref="TramoSepelio"/>).</summary>
+        private static int CalcularEdad(DateTime nacimiento, DateTime referencia) =>
+            TramoSepelio.CalcularEdad(nacimiento, referencia);
     }
 }
