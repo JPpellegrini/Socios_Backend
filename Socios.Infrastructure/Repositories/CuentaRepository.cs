@@ -31,10 +31,26 @@ namespace Socios.Infrastructure.Repositories
 
         public async Task<List<CuentaSaldoDto>> ObtenerSaldosAsync()
         {
-            // Una sola consulta: por cada cuenta, la suma de ingresos y egresos de sus movimientos
-            // desde la fecha del saldo inicial (todos, si no tiene fecha).
-            var saldos = await _context.Cuenta
-                .AsNoTracking()
+            return await CalcularSaldosAsync(idCuenta: null);
+        }
+
+        public async Task<decimal> ObtenerSaldoAsync(int idCuenta)
+        {
+            var saldos = await CalcularSaldosAsync(idCuenta);
+            return saldos.FirstOrDefault()?.Saldo ?? 0m;
+        }
+
+        /// <summary>
+        /// Saldo = saldo inicial + ingresos − egresos de los movimientos desde la fecha del saldo
+        /// inicial (todos, si no tiene fecha). Una sola consulta. idCuenta null = todas las cuentas.
+        /// </summary>
+        private async Task<List<CuentaSaldoDto>> CalcularSaldosAsync(int? idCuenta)
+        {
+            var cuentas = _context.Cuenta.AsNoTracking();
+            if (idCuenta.HasValue)
+                cuentas = cuentas.Where(c => c.Id_Cuenta == idCuenta.Value);
+
+            var saldos = await cuentas
                 .OrderBy(c => c.NombreCuenta)
                 .Select(c => new
                 {

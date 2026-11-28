@@ -125,6 +125,19 @@ namespace Socios.Infrastructure.Repositories
             return await _context.Proveedores.AnyAsync(p => p.Id_Entidad == idEntidad);
         }
 
+        public async Task<int?> ObtenerPrestacionSiActivoAsync(int idEntidad)
+        {
+            // El estado del proveedor vive en entidad_tipos (Id_Tipo 2 = PROVEEDOR).
+            return await _context.Proveedores
+                .AsNoTracking()
+                .Where(p => p.Id_Entidad == idEntidad
+                            && _context.EntidadTipos.Any(et => et.Id_Entidad == idEntidad
+                                                               && et.Id_Tipo == 2
+                                                               && et.Estado == "ACTIVO"))
+                .Select(p => (int?)p.Id_Prestacion)
+                .FirstOrDefaultAsync();
+        }
+
         public void Agregar(Proveedor proveedor)
         {
             // Solo marca el proveedor para insertar. El guardado real lo dispara la unidad de trabajo.

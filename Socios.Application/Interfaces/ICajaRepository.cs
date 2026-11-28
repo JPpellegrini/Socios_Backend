@@ -23,6 +23,13 @@ namespace Socios.Application.Interfaces
         Task<ComprobanteTransferenciaDto?> ObtenerComprobanteTransferenciaAsync(int idMovimiento);
 
         /// <summary>
+        /// Datos para el comprobante de un movimiento de la pantalla "Movimiento". Null si no
+        /// existe o si su motivo no es uno de <paramref name="motivosPermitidos"/> (las cuotas y
+        /// las transferencias tienen su propio comprobante). Solo lectura.
+        /// </summary>
+        Task<ComprobanteMovimientoDto?> ObtenerComprobanteMovimientoAsync(int idMovimiento, IEnumerable<string> motivosPermitidos);
+
+        /// <summary>
         /// Movimientos de caja para la grilla de consulta, entre dos fechas (ambas inclusive, ya
         /// resueltas; null = sin límite de ese lado) y con los filtros opcionales, del más antiguo
         /// al más reciente. Solo lectura.

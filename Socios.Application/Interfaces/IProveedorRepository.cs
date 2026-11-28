@@ -20,6 +20,12 @@ namespace Socios.Application.Interfaces
         Task<bool> EsProveedorAsync(int idEntidad);
 
         /// <summary>
+        /// Prestación (servicio) asignada a la entidad si es un proveedor ACTIVO; null si no es
+        /// proveedor o está dado de baja. Solo lectura.
+        /// </summary>
+        Task<int?> ObtenerPrestacionSiActivoAsync(int idEntidad);
+
+        /// <summary>
         /// Trae el proveedor (con su entidad asociada) de una entidad, trackeado por EF
         /// para poder modificarlo. Devuelve null si esa entidad no es proveedor.
         /// </summary>

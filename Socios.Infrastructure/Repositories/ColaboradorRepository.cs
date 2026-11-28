@@ -100,6 +100,19 @@ namespace Socios.Infrastructure.Repositories
             return await _context.Colaboradores.AnyAsync(c => c.Id_Entidad == idEntidad);
         }
 
+        public async Task<int?> ObtenerPrestacionSiActivoAsync(int idEntidad)
+        {
+            // El estado del colaborador vive en entidad_tipos (Id_Tipo 3 = COLABORADOR).
+            return await _context.Colaboradores
+                .AsNoTracking()
+                .Where(c => c.Id_Entidad == idEntidad
+                            && _context.EntidadTipos.Any(et => et.Id_Entidad == idEntidad
+                                                               && et.Id_Tipo == 3
+                                                               && et.Estado == "ACTIVO"))
+                .Select(c => (int?)c.Id_Prestacion)
+                .FirstOrDefaultAsync();
+        }
+
         public async Task<Colaborador?> ObtenerConEntidadPorEntidadAsync(int idEntidad)
         {
             // Se traen colaborador + entidad trackeados (sin AsNoTracking) para que el caso de uso

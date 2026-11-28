@@ -15,15 +15,61 @@ namespace Socios.Api.Controllers
         private readonly ICajaDiariaUseCase _cajaDiariaUseCase;
         private readonly ICuentaRepository _cuentaRepository;
         private readonly ICajaRepository _cajaRepository;
+        private readonly IMovimientoCajaUseCase _movimientoCajaUseCase;
 
         public CajaController(
             ICajaDiariaUseCase cajaDiariaUseCase,
             ICuentaRepository cuentaRepository,
-            ICajaRepository cajaRepository)
+            ICajaRepository cajaRepository,
+            IMovimientoCajaUseCase movimientoCajaUseCase)
         {
             _cajaDiariaUseCase = cajaDiariaUseCase;
             _cuentaRepository = cuentaRepository;
             _cajaRepository = cajaRepository;
+            _movimientoCajaUseCase = movimientoCajaUseCase;
+        }
+
+        /// <summary>
+        /// Motivos de la pantalla "Movimiento" con lo que exige cada uno (tipo fijo o a elegir,
+        /// qué entidad acepta y si lleva prestación), para armar la pantalla.
+        /// </summary>
+        [HttpGet("movimientos/motivos")]
+        public async Task<IActionResult> ListarMotivosAsync()
+        {
+            return Ok(await _movimientoCajaUseCase.ListarMotivosAsync());
+        }
+
+        /// <summary>
+        /// Registra un movimiento de la pantalla "Movimiento" (colaboración, alquiler del salón,
+        /// pago a proveedor o empleado, ajuste de diferencia) en la caja abierta del usuario.
+        /// Body: { idMotivo, tipo?, idEntidad?, importe, idMetodoPago, idCuenta?, idPrestacion?,
+        /// observacion? }. Con el IdMovimiento devuelto se pide el comprobante.
+        ///   - Datos faltantes, importe 0, negativo o con más de 2 decimales      → 400.
+        ///   - Motivo, entidad, método o cuenta inexistente                       → 404.
+        ///   - Sin caja abierta / motivo de otra pantalla / tipo, entidad,
+        ///     prestación o cuenta que no corresponden / egreso en efectivo mayor
+        ///     a lo que la caja tiene                                             → 409.
+        /// </summary>
+        [HttpPost("movimientos")]
+        public async Task<IActionResult> RegistrarMovimientoAsync([FromBody] MovimientoCajaCrearDto dto)
+        {
+            var resultado = await _movimientoCajaUseCase.RegistrarAsync(dto, ObtenerIdUsuario());
+
+            return Ok(resultado);
+        }
+
+        /// <summary>
+        /// Genera (o reimprime) el PDF del comprobante de un movimiento de la pantalla
+        /// "Movimiento". Se devuelve "inline".
+        ///   - Movimiento inexistente, o cobro de cuota / transferencia (tienen su comprobante) → 404.
+        /// </summary>
+        [HttpGet("movimientos/{idMovimiento:int}/comprobante")]
+        public async Task<IActionResult> GenerarComprobanteMovimientoAsync(int idMovimiento)
+        {
+            var pdf = await _movimientoCajaUseCase.GenerarComprobanteAsync(idMovimiento);
+
+            Response.Headers.ContentDisposition = $"inline; filename=\"comprobante-movimiento-{idMovimiento}.pdf\"";
+            return File(pdf, "application/pdf");
         }
 
         /// <summary>

@@ -24,8 +24,6 @@ namespace Socios.Application.UseCases.Pagos
         private const string EstadoPendiente = "PENDIENTE";
         private const string EstadoVencida = "VENCIDA";
         private const string EstadoPagado = "PAGADO";
-        private const string Efectivo = "EFECTIVO";
-        private const string CuentaActiva = "ACTIVA";
         private const string TipoIngreso = "INGRESO";
 
         private static readonly string[] Meses =
@@ -196,34 +194,10 @@ namespace Socios.Application.UseCases.Pagos
             MontoCuotaACobrar.EstaVencida(cuota.Estado, cuota.FechaVencimiento, DateTime.Today);
 
         /// <summary>
-        /// Cuenta donde ingresa el dinero. Con EFECTIVO es siempre la cuenta EFECTIVO; con otro
-        /// método la cuenta es obligatoria, tiene que existir, estar ACTIVA y no ser EFECTIVO.
+        /// Cuenta donde ingresa el dinero según el método de pago (la regla vive en
+        /// <see cref="CuentaSegunMetodoPago"/>, compartida con los movimientos de caja).
         /// </summary>
-        private async Task<Cuenta> ResolverCuentaAsync(MetodoPago metodoPago, int? idCuenta)
-        {
-            var cuentaEfectivo = await _cuentas.ObtenerPorNombreAsync(Efectivo)
-                ?? throw new ReglaNegocioException("No está configurada la cuenta EFECTIVO.");
-
-            if (metodoPago.NombreMetodoPago == Efectivo)
-            {
-                if (idCuenta.HasValue && idCuenta.Value != cuentaEfectivo.Id_Cuenta)
-                    throw new ReglaNegocioException("Con pago en efectivo la cuenta debe ser EFECTIVO.");
-                return cuentaEfectivo;
-            }
-
-            if (!idCuenta.HasValue)
-                throw new ReglaNegocioException($"Debe indicar la cuenta para el pago con {metodoPago.NombreMetodoPago}.");
-
-            var cuenta = await _cuentas.ObtenerPorIdAsync(idCuenta.Value)
-                ?? throw new RecursoNoEncontradoException("No se encontró la cuenta indicada.");
-
-            if (cuenta.Id_Cuenta == cuentaEfectivo.Id_Cuenta)
-                throw new ReglaNegocioException($"La cuenta EFECTIVO no corresponde a un pago con {metodoPago.NombreMetodoPago}.");
-
-            if (cuenta.Estado != CuentaActiva)
-                throw new ReglaNegocioException($"La cuenta {cuenta.NombreCuenta} no está activa.");
-
-            return cuenta;
-        }
+        private Task<Cuenta> ResolverCuentaAsync(MetodoPago metodoPago, int? idCuenta) =>
+            CuentaSegunMetodoPago.ResolverAsync(_cuentas, metodoPago, idCuenta);
     }
 }

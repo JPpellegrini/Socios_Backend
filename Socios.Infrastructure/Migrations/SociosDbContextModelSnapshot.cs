@@ -546,6 +546,11 @@ namespace Socios.Infrastructure.Migrations
                         {
                             Id_Detmov = 8,
                             NombreDetalleMovimiento = "PAGO A EMPLEADOS"
+                        },
+                        new
+                        {
+                            Id_Detmov = 9,
+                            NombreDetalleMovimiento = "ALQUILER SALÓN"
                         });
                 });
 

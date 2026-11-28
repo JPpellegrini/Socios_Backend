@@ -20,5 +20,21 @@ namespace Socios.Infrastructure.Repositories
                 .AsNoTracking()
                 .FirstOrDefaultAsync(d => d.NombreDetalleMovimiento == nombre);
         }
+
+        public async Task<DetalleMovimiento?> ObtenerPorIdAsync(int idDetmov)
+        {
+            return await _context.DetalleMovimiento
+                .AsNoTracking()
+                .FirstOrDefaultAsync(d => d.Id_Detmov == idDetmov);
+        }
+
+        public async Task<List<DetalleMovimiento>> ListarPorNombresAsync(IEnumerable<string> nombres)
+        {
+            var lista = nombres.ToList();
+            return await _context.DetalleMovimiento
+                .AsNoTracking()
+                .Where(d => lista.Contains(d.NombreDetalleMovimiento))
+                .ToListAsync();
+        }
     }
 }

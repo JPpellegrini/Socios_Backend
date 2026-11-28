@@ -102,6 +102,7 @@ builder.Services.AddSingleton<IInformeDeudasPdf, InformeDeudasPdf>();
 builder.Services.AddSingleton<IInformeCasaVelatoriaPdf, InformeCasaVelatoriaPdf>();
 builder.Services.AddSingleton<IComprobantePagoPdf, ComprobantePagoPdf>();
 builder.Services.AddSingleton<IComprobanteTransferenciaPdf, ComprobanteTransferenciaPdf>();
+builder.Services.AddSingleton<IComprobanteMovimientoPdf, ComprobanteMovimientoPdf>();
 
 // Caja: movimientos, caja diaria, métodos de pago, cuentas y detalles de movimiento.
 builder.Services.AddScoped<ICajaRepository, CajaRepository>();
@@ -109,6 +110,7 @@ builder.Services.AddScoped<IEstadoCajaDiariaRepository, EstadoCajaDiariaReposito
 builder.Services.AddScoped<IMetodoPagoRepository, MetodoPagoRepository>();
 builder.Services.AddScoped<ICuentaRepository, CuentaRepository>();
 builder.Services.AddScoped<IDetalleMovimientoRepository, DetalleMovimientoRepository>();
+builder.Services.AddScoped<IMovimientoPrestacionRepository, MovimientoPrestacionRepository>();
 
 // Unidad de trabajo (dueña de la transacción) y casos de uso (orquestan la lógica)
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -123,6 +125,7 @@ builder.Services.AddScoped<IConfiguracionCuotaUseCase, ConfiguracionCuotaUseCase
 builder.Services.AddScoped<ICuotaUseCase, CuotaUseCase>();
 builder.Services.AddScoped<IPagoCuotaUseCase, PagoCuotaUseCase>();
 builder.Services.AddScoped<ICajaDiariaUseCase, CajaDiariaUseCase>();
+builder.Services.AddScoped<IMovimientoCajaUseCase, MovimientoCajaUseCase>();
 
 #endregion
 

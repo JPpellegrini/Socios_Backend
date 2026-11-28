@@ -25,5 +25,11 @@ namespace Socios.Application.Interfaces
         /// </summary>
         Task<Colaborador?> ObtenerConEntidadPorEntidadAsync(int idEntidad);
 
+        /// <summary>
+        /// Prestación asignada a la entidad si es un colaborador ACTIVO; null si no es colaborador
+        /// o está dado de baja. Solo lectura.
+        /// </summary>
+        Task<int?> ObtenerPrestacionSiActivoAsync(int idEntidad);
+
     }
 }

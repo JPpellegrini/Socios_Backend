@@ -110,6 +110,52 @@ namespace Socios.Infrastructure.Repositories
             return comprobante;
         }
 
+        public async Task<ComprobanteMovimientoDto?> ObtenerComprobanteMovimientoAsync(
+            int idMovimiento, IEnumerable<string> motivosPermitidos)
+        {
+            var motivos = motivosPermitidos.ToList();
+
+            return await (
+                from m in _context.Caja
+                join d in _context.DetalleMovimiento on m.Id_Detmov equals d.Id_Detmov
+                join e in _context.Entidades on m.Id_Entidad equals e.Id_Entidad
+                join ci in _context.Ciudades on e.Id_Ciudad equals ci.Id_Ciudad into ciudades
+                from ci in ciudades.DefaultIfEmpty()
+                join mp in _context.MetodoPago on m.Id_MetodoPago equals mp.Id_MetodoPago
+                join cu in _context.Cuenta on m.Id_Cuenta equals cu.Id_Cuenta
+                join cd in _context.EstadosCajaDiaria on m.Id_CajaDiaria equals cd.Id_CajaDiaria
+                join u in _context.Usuarios on cd.Id_Usuario equals u.Id_Usuario
+                where m.Id_Movimiento == idMovimiento && motivos.Contains(d.NombreDetalleMovimiento)
+                select new ComprobanteMovimientoDto
+                {
+                    IdMovimiento = m.Id_Movimiento,
+                    FechaHora = m.FechaHoraMov,
+                    Tipo = m.Tipo_Movimiento.Trim().ToUpper(),
+                    Motivo = d.NombreDetalleMovimiento,
+                    Prestacion = (
+                        from mpr in _context.MovimientoPrestaciones
+                        join p in _context.Prestacion on mpr.Id_Prestacion equals p.Id_Prestacion
+                        where mpr.Id_Movimiento == m.Id_Movimiento
+                        select p.NombrePrestacion).FirstOrDefault(),
+                    Importe = m.Monto,
+                    MetodoPago = mp.NombreMetodoPago,
+                    Cuenta = cu.NombreCuenta,
+                    Observacion = m.Observacion,
+                    IdEntidad = e.Id_Entidad,
+                    RazonSocial = e.RazonSocial,
+                    Apellido = e.Apellido,
+                    Nombre = e.Nombre,
+                    Dni = e.Dni,
+                    CuitCuil = e.CuitCuil,
+                    Calle = e.Calle,
+                    Altura = e.Altura,
+                    Ciudad = ci != null ? ci.Nombre : null,
+                    Cajero = u.UsuarioNombre,
+                    NroCaja = cd.Nro_Caja
+                }
+            ).AsNoTracking().FirstOrDefaultAsync();
+        }
+
         public async Task<List<CajaMovimientoListadoDto>> BuscarMovimientosAsync(
             CajaMovimientoFiltroDto filtro, DateTime? fechaDesde, DateTime? fechaHasta)
         {

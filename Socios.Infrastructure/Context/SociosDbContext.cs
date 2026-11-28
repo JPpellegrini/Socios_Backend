@@ -392,7 +392,8 @@ namespace Socios.Infrastructure.Context
                 new DetalleMovimiento { Id_Detmov = 5, NombreDetalleMovimiento = "PAGO A PROVEEDOR" },
                 new DetalleMovimiento { Id_Detmov = 6, NombreDetalleMovimiento = "TRANSFERENCIA" },
                 new DetalleMovimiento { Id_Detmov = 7, NombreDetalleMovimiento = "CUOTA NICHO" },
-                new DetalleMovimiento { Id_Detmov = 8, NombreDetalleMovimiento = "PAGO A EMPLEADOS" }
+                new DetalleMovimiento { Id_Detmov = 8, NombreDetalleMovimiento = "PAGO A EMPLEADOS" },
+                new DetalleMovimiento { Id_Detmov = 9, NombreDetalleMovimiento = "ALQUILER SALÓN" }
             );
 
             // Seed de Metodos de Pago de prueba

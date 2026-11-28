@@ -19,5 +19,11 @@ namespace Socios.Application.Interfaces
         /// movimientos de caja desde la fecha del saldo inicial. Solo lectura.
         /// </summary>
         Task<List<CuentaSaldoDto>> ObtenerSaldosAsync();
+
+        /// <summary>
+        /// Saldo de una cuenta según el sistema (misma cuenta que <see cref="ObtenerSaldosAsync"/>).
+        /// 0 si la cuenta no existe. Solo lectura.
+        /// </summary>
+        Task<decimal> ObtenerSaldoAsync(int idCuenta);
     }
 }

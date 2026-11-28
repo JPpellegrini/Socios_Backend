@@ -2,6 +2,7 @@ using System.Globalization;
 using Socios.Application.DTOs;
 using Socios.Application.Exceptions;
 using Socios.Application.Interfaces;
+using Socios.Application.UseCases.Pagos;
 using Socios.Domain.Entities;
 
 namespace Socios.Application.UseCases.CajaDiaria
@@ -230,12 +231,14 @@ namespace Socios.Application.UseCases.CajaDiaria
         ///   - Ambas cuentas tienen que existir, estar ACTIVAS y ser distintas.
         ///   - Si sale de EFECTIVO, el importe no puede superar el efectivo que el sistema calcula
         ///     para la caja del usuario: no se puede depositar plata que la caja no tiene (si no,
-        ///     después el cierre nunca cuadraría). De los bancos no se valida saldo: el sistema no
-        ///     lo conoce.
-        ///   - Al registrarse en la caja de quien la hace, solo afecta el cierre de ESA caja (el
-        ///     cierre cuenta los movimientos en EFECTIVO de su propia caja).
-        ///   - Método de pago: EFECTIVO si la transferencia toca la cuenta EFECTIVO (depósito o
-        ///     extracción); TRANSFERENCIA BANCARIA si es entre cuentas del banco.
+        ///     después el cierre nunca cuadraría). Si sale de la CAJA FUERTE o de un banco
+        ///     (2026-11-28), no puede superar el saldo de esa cuenta según el sistema (saldo inicial +
+        ///     movimientos, ver GET caja/saldos): se bloquea por seguridad.
+        ///   - Al registrarse en la caja de quien la hace, solo afecta el cierre de ESA caja, y solo
+        ///     si toca la cuenta EFECTIVO (caja fuerte ↔ banco no afecta a ninguna cajera).
+        ///   - Método de pago: EFECTIVO si toca una cuenta de efectivo (EFECTIVO o CAJA FUERTE:
+        ///     depósito, extracción, guardado o retiro de la caja fuerte); TRANSFERENCIA BANCARIA si
+        ///     es entre cuentas del banco.
         /// Con las cajas bloqueadas en exclusivo: el efectivo disponible no cambia mientras se
         /// valida (ni por otra transferencia por doble clic, ni por un cierre). Es una operación
         /// poco frecuente y breve, así que frenar los cobros unos milisegundos no se nota.
@@ -261,8 +264,11 @@ namespace Socios.Application.UseCases.CajaDiaria
             var detalle = await _detallesMovimiento.ObtenerPorNombreAsync(DetalleTransferencia)
                 ?? throw new ReglaNegocioException($"No está configurado el detalle de movimiento '{DetalleTransferencia}'.");
 
+            // Caja de la cajera (EFECTIVO) y caja fuerte son efectivo: si interviene alguna, el
+            // dinero se mueve en mano (método EFECTIVO); entre bancos es transferencia bancaria.
             var saleDeEfectivo = origen.Id_Cuenta == cuentaEfectivo.Id_Cuenta;
-            var tocaEfectivo = saleDeEfectivo || destino.Id_Cuenta == cuentaEfectivo.Id_Cuenta;
+            var tocaEfectivo = CuentaSegunMetodoPago.EsCuentaDeEfectivo(origen)
+                               || CuentaSegunMetodoPago.EsCuentaDeEfectivo(destino);
             var nombreMetodo = tocaEfectivo ? MetodoEfectivo : MetodoTransferenciaBancaria;
             var metodoPago = await _metodosPago.ObtenerPorNombreAsync(nombreMetodo)
                 ?? throw new ReglaNegocioException($"No está configurado el método de pago '{nombreMetodo}'.");
@@ -283,6 +289,16 @@ namespace Socios.Application.UseCases.CajaDiaria
                         throw new ReglaNegocioException(
                             $"No puede transferir {Importe(importe)} desde EFECTIVO: según el sistema, su caja " +
                             $"N° {apertura.Nro_Caja} tiene {Importe(disponible)} en efectivo.");
+                }
+                else
+                {
+                    // Caja fuerte y bancos son cuentas del Centro: se validan contra el saldo de la
+                    // cuenta según el sistema (decisión del usuario 2026-11-28: bloquear por seguridad).
+                    var saldoOrigen = await _cuentas.ObtenerSaldoAsync(origen.Id_Cuenta);
+                    if (importe > saldoOrigen)
+                        throw new ReglaNegocioException(
+                            $"No puede transferir {Importe(importe)} desde {origen.NombreCuenta}: según el sistema " +
+                            $"tiene {Importe(saldoOrigen)}.");
                 }
 
                 var fechaHora = DateTime.Now;
@@ -333,19 +349,10 @@ namespace Socios.Application.UseCases.CajaDiaria
             return _comprobanteTransferenciaPdf.Generar(comprobante);
         }
 
-        /// <summary>
-        /// Efectivo de una caja según el sistema: saldo inicial + ingresos − egresos de esa caja
-        /// en la cuenta EFECTIVO. Es el ÚNICO lugar donde vive la cuenta (la usan el cierre y la
-        /// transferencia que sale de efectivo).
-        /// </summary>
-        private async Task<(decimal SaldoInicial, decimal Ingresos, decimal Egresos, decimal Esperado)> CalcularEfectivoAsync(
-            EstadoCajaDiaria apertura, int idCuentaEfectivo)
-        {
-            var saldoInicial = apertura.Saldo ?? 0m;
-            var (ingresos, egresos) = await _caja.ObtenerTotalesPorCuentaAsync(apertura.Id_CajaDiaria, idCuentaEfectivo);
-
-            return (saldoInicial, ingresos, egresos, saldoInicial + ingresos - egresos);
-        }
+        /// <summary>Efectivo de la caja según el sistema (la regla vive en <see cref="EfectivoCaja"/>).</summary>
+        private Task<(decimal SaldoInicial, decimal Ingresos, decimal Egresos, decimal Esperado)> CalcularEfectivoAsync(
+            EstadoCajaDiaria apertura, int idCuentaEfectivo) =>
+            EfectivoCaja.CalcularAsync(_caja, apertura, idCuentaEfectivo);
 
         /// <summary>"TRANSFERENCIA EFECTIVO A BANCO MACRO - COMP. 123456" (recortada al largo de la columna).</summary>
         private static string ArmarObservacionTransferencia(Cuenta origen, Cuenta destino, string? nroComprobante)
