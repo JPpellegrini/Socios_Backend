@@ -46,6 +46,7 @@ namespace Socios.Application.UseCases.Socios
         ///   - Si la entidad (persona) NO existe → la crea.
         ///   - Si YA existe y todavía NO es socio → la reutiliza (no la duplica).
         ///   - Si YA existe y YA es socio → corta con un error de negocio.
+        ///   - Con sepelio, la persona no puede tener más de 70 años (AdhesionSepelio).
         /// Al final crea el Socio, su tipo "Socio" (ACTIVO), los contactos y la relación con
         /// sus codeudores (al menos uno), y confirma TODO junto en una única transacción.
         /// </summary>
@@ -86,6 +87,11 @@ namespace Socios.Application.UseCases.Socios
                 // Existe y ya es socio → no se puede dar de alta dos veces.
                 throw new ReglaNegocioException("Ya existe un socio registrado con ese DNI.");
             }
+
+            // Regla de negocio: con más de 70 años no se puede adherir al sepelio. Se usa la fecha
+            // de nacimiento de la entidad (la del formulario si es nueva; la ya registrada si se reutiliza).
+            if (AdhesionSepelio.TieneSepelio(dto.Sepelio))
+                AdhesionSepelio.Validar(entidad.Nacimiento, DateTime.Today);
 
             // 2) Colgamos de esa entidad el socio, su tipo (ACTIVO) y los contactos.
             //    Al compartir la misma instancia de 'entidad', EF resuelve solo las claves foráneas.
@@ -183,6 +189,9 @@ namespace Socios.Application.UseCases.Socios
         ///
         /// Los contactos se reemplazan por completo: se borran los actuales y se cargan
         /// los que vienen en el dto. Todo se confirma en una única transacción.
+        ///
+        /// Si el socio no tenía sepelio y lo solicita, no puede tener más de 70 años
+        /// (AdhesionSepelio). Si ya lo tenía, lo conserva sin importar la edad.
         /// </summary>
         public async Task ModificarAsync(SocioModificarDto dto)
         {
@@ -192,6 +201,11 @@ namespace Socios.Application.UseCases.Socios
 
             var entidad = socio.Entidad
                 ?? throw new InvalidOperationException("El socio no tiene una entidad asociada.");
+
+            // Regla de negocio: si el socio no tenía sepelio y ahora lo solicita, con más de 70
+            // años no puede adherirse. Quien ya lo tenía lo conserva aunque supere esa edad.
+            if (!AdhesionSepelio.TieneSepelio(socio.Sepelio) && AdhesionSepelio.TieneSepelio(dto.Sepelio))
+                AdhesionSepelio.Validar(entidad.Nacimiento, DateTime.Today);
 
             // 2) Datos de domicilio (viven en la entidad).
             entidad.Id_Ciudad = dto.IdCiudad!.Value;
