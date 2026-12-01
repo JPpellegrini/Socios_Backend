@@ -28,8 +28,12 @@ namespace Socios.Api.Controllers
         /// Lista las cuotas para la grilla. Filtros opcionales (query string, AND):
         ///   - busqueda: campo único de socio, matchea por Nombre, Apellido o DNI.
         ///   - tipoCuota: concepto ("socio"/"sepelio"/"nicho"); vacío o "todos" no filtra.
-        ///   - estado: "pagada"/"pendiente"/"vencida"/"anulada"; vacío o "todas" no filtra.
-        /// Una búsqueda sin coincidencias es un resultado válido: 200 con lista vacía.
+        ///   - estado: PAGADO/PENDIENTE/VENCIDA/ANULADA; vacío o "TODAS" no filtra (PENDIENTE y
+        ///     VENCIDA se separan por la fecha de vencimiento).
+        ///   - fechaDesde / fechaHasta: rango de fecha de vencimiento, inclusive; cada una opcional.
+        ///   - cobrador: SI/NO (si el socio tiene cobrador); vacío o "TODOS" no filtra.
+        /// Fecha desde posterior a la hasta → 400. Una búsqueda sin coincidencias es un
+        /// resultado válido: 200 con lista vacía.
         /// </summary>
         [HttpGet]
         public async Task<IActionResult> BuscarCuotasAsync([FromQuery] CuotaFiltroDto filtro)

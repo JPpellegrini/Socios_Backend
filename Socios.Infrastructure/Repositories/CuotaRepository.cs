@@ -71,6 +71,27 @@ namespace Socios.Infrastructure.Repositories
                 query = query.Where(x => x.c.Estado == estado);
             }
 
+            // Rango por fecha de vencimiento, ambos extremos inclusive. Se toma solo el día (sin
+            // hora ni zona horaria): FechaVencimiento es una columna "date".
+            if (filtro.FechaDesde.HasValue)
+            {
+                var desde = DateTime.SpecifyKind(filtro.FechaDesde.Value.Date, DateTimeKind.Unspecified);
+                query = query.Where(x => x.c.FechaVencimiento >= desde);
+            }
+
+            if (filtro.FechaHasta.HasValue)
+            {
+                var hasta = DateTime.SpecifyKind(filtro.FechaHasta.Value.Date, DateTimeKind.Unspecified);
+                query = query.Where(x => x.c.FechaVencimiento <= hasta);
+            }
+
+            // Filtro por cobrador del socio (SI / NO). "TODOS" o vacío no filtra.
+            var cobrador = filtro.Cobrador?.Trim();
+            if (!string.IsNullOrWhiteSpace(cobrador) && cobrador != "TODOS")
+            {
+                query = query.Where(x => x.s.Cobrador == cobrador);
+            }
+
             return await query
                 .OrderBy(x => x.e.Apellido)
                 .ThenBy(x => x.e.Nombre)

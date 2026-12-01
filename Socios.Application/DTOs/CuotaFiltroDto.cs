@@ -7,7 +7,7 @@ namespace Socios.Application.DTOs
     /// Se enlaza desde el query string del endpoint GET /api/v1/cuotas.
     /// Todos los filtros son opcionales y se combinan con AND.
     /// </summary>
-    public class CuotaFiltroDto
+    public class CuotaFiltroDto : IValidatableObject
     {
         /// <summary>
         /// Campo único de socio: matchea (contiene, case-insensitive) por Nombre,
@@ -33,5 +33,34 @@ namespace Socios.Application.DTOs
         [AllowedValues(null, "TODAS", "PAGADO", "PENDIENTE", "VENCIDA", "ANULADA",
             ErrorMessage = "El estado debe ser TODAS, PAGADO, PENDIENTE, VENCIDA o ANULADA.")]
         public string? Estado { get; set; }
+
+        /// <summary>
+        /// Cuotas con fecha de vencimiento desde esta fecha, inclusive (se ignora la hora).
+        /// Sin valor: sin límite inferior. Cada fecha es un límite independiente: solo "desde"
+        /// trae las que vencen de esa fecha en adelante.
+        /// </summary>
+        public DateTime? FechaDesde { get; set; }
+
+        /// <summary>
+        /// Cuotas con fecha de vencimiento hasta esta fecha, inclusive (se ignora la hora).
+        /// Sin valor: sin límite superior.
+        /// </summary>
+        public DateTime? FechaHasta { get; set; }
+
+        /// <summary>
+        /// Si el socio tiene cobrador: SI o NO. "TODOS" (o no enviar el parámetro) no filtra.
+        /// El null en la lista es obligatorio: [AllowedValues] rechaza null si no está.
+        /// </summary>
+        [AllowedValues(null, "TODOS", "SI", "NO",
+            ErrorMessage = "El cobrador debe ser TODOS, SI o NO.")]
+        public string? Cobrador { get; set; }
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (FechaDesde.HasValue && FechaHasta.HasValue && FechaDesde.Value.Date > FechaHasta.Value.Date)
+                yield return new ValidationResult(
+                    "La fecha desde no puede ser posterior a la fecha hasta.",
+                    new[] { nameof(FechaDesde) });
+        }
     }
 }
