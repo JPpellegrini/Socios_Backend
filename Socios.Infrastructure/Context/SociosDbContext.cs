@@ -408,12 +408,18 @@ namespace Socios.Infrastructure.Context
                 new ObraSocial { Id_ObraSocial = 2, NombreObraSocial = "OSDE" }
             );
 
-            // Seed de Prestaciones de prueba
+            // Seed de Prestaciones de prueba. COLABORACION = lo que aporta un colaborador (se asigna
+            // solo a colaboradores); SERVICIO = lo que el Centro le paga a un proveedor (solo a
+            // proveedores). ALQUILER SALÓN quedó INACTIVA: el alquiler ahora es un motivo de caja
+            // (cualquier entidad puede alquilar el salón). Los Ids 1001+ evitan chocar con la
+            // secuencia de identidad (mismo criterio que el seed de proveedores).
             modelBuilder.Entity<Prestacion>().HasData(
-                new Prestacion { Id_Prestacion = 1, NombrePrestacion = "PODOLOGÍA", Tipo = "PRESTACION", Estado = "ACTIVA" },
-                new Prestacion { Id_Prestacion = 2, NombrePrestacion = "CARDIOLOGÍA", Tipo = "PRESTACION", Estado = "ACTIVA" },
-                new Prestacion { Id_Prestacion = 3, NombrePrestacion = "ALQUILER SALÓN", Tipo = "PRESTACION", Estado = "ACTIVA" },
-                new Prestacion { Id_Prestacion = 4, NombrePrestacion = "COMISIÓN COBRADOR", Tipo = "PRESTACION", Estado = "ACTIVA" }
+                new Prestacion { Id_Prestacion = 1, NombrePrestacion = "PODOLOGÍA", Tipo = global::Socios.Domain.Entities.Prestacion.TipoColaboracion, Estado = global::Socios.Domain.Entities.Prestacion.EstadoActiva },
+                new Prestacion { Id_Prestacion = 2, NombrePrestacion = "CARDIOLOGÍA", Tipo = global::Socios.Domain.Entities.Prestacion.TipoColaboracion, Estado = global::Socios.Domain.Entities.Prestacion.EstadoActiva },
+                new Prestacion { Id_Prestacion = 3, NombrePrestacion = "ALQUILER SALÓN", Tipo = global::Socios.Domain.Entities.Prestacion.TipoServicio, Estado = global::Socios.Domain.Entities.Prestacion.EstadoInactiva },
+                new Prestacion { Id_Prestacion = 4, NombrePrestacion = "COMISIÓN COBRADOR", Tipo = global::Socios.Domain.Entities.Prestacion.TipoServicio, Estado = global::Socios.Domain.Entities.Prestacion.EstadoActiva },
+                new Prestacion { Id_Prestacion = 1001, NombrePrestacion = "INSUMOS MÉDICOS", Tipo = global::Socios.Domain.Entities.Prestacion.TipoServicio, Estado = global::Socios.Domain.Entities.Prestacion.EstadoActiva },
+                new Prestacion { Id_Prestacion = 1002, NombrePrestacion = "MANTENIMIENTO", Tipo = global::Socios.Domain.Entities.Prestacion.TipoServicio, Estado = global::Socios.Domain.Entities.Prestacion.EstadoActiva }
             );
 
             // Seed de Tipo de Entidad de prueba
@@ -895,9 +901,10 @@ namespace Socios.Infrastructure.Context
             );
 
             modelBuilder.Entity<Proveedor>().HasData(
-                new Proveedor { Id_Proveedor = 1001, Id_Entidad = 1001, Id_Prestacion = 1 },
-                new Proveedor { Id_Proveedor = 1002, Id_Entidad = 1002, Id_Prestacion = 2 },
-                new Proveedor { Id_Proveedor = 1003, Id_Entidad = 1003, Id_Prestacion = 3 },
+                // Cada proveedor con una prestación de tipo SERVICIO.
+                new Proveedor { Id_Proveedor = 1001, Id_Entidad = 1001, Id_Prestacion = 1001 },
+                new Proveedor { Id_Proveedor = 1002, Id_Entidad = 1002, Id_Prestacion = 1001 },
+                new Proveedor { Id_Proveedor = 1003, Id_Entidad = 1003, Id_Prestacion = 1002 },
                 new Proveedor { Id_Proveedor = 1004, Id_Entidad = 1004, Id_Prestacion = 4 }
             );
 

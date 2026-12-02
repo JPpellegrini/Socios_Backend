@@ -8,7 +8,7 @@ namespace Socios.Application.DTOs
         public int IdPrestacion { get; set; }
         public string Nombre { get; set; } = null!;
 
-        /// <summary>COLABORACION o PRESTACION.</summary>
+        /// <summary>COLABORACION (para colaboradores) o SERVICIO (para proveedores).</summary>
         public string Tipo { get; set; } = null!;
 
         /// <summary>ACTIVA o INACTIVA. Una prestación INACTIVA no se puede asignar a proveedores ni colaboradores nuevos.</summary>
@@ -18,8 +18,8 @@ namespace Socios.Application.DTOs
     /// <summary>Filtros del listado de prestaciones.</summary>
     public class PrestacionFiltroDto
     {
-        /// <summary>COLABORACION o PRESTACION. Vacío = ambos tipos.</summary>
-        [AllowedValues(null, "COLABORACION", "PRESTACION", ErrorMessage = "El tipo debe ser 'COLABORACION' o 'PRESTACION'.")]
+        /// <summary>COLABORACION o SERVICIO. Vacío = ambos tipos.</summary>
+        [AllowedValues(null, "COLABORACION", "SERVICIO", ErrorMessage = "El tipo debe ser 'COLABORACION' o 'SERVICIO'.")]
         public string? Tipo { get; set; }
 
         /// <summary>
@@ -44,9 +44,9 @@ namespace Socios.Application.DTOs
         [RegularExpression(@"^\s*\S.{1,98}\S\s*$", ErrorMessage = "El nombre de la prestación debe tener entre 3 y 100 caracteres.")]
         public string Nombre { get; set; } = null!;
 
-        /// <summary>COLABORACION o PRESTACION.</summary>
+        /// <summary>COLABORACION (para colaboradores) o SERVICIO (para proveedores).</summary>
         [Required(ErrorMessage = "El tipo de la prestación es obligatorio.")]
-        [AllowedValues("COLABORACION", "PRESTACION", ErrorMessage = "El tipo debe ser 'COLABORACION' o 'PRESTACION'.")]
+        [AllowedValues("COLABORACION", "SERVICIO", ErrorMessage = "El tipo debe ser 'COLABORACION' o 'SERVICIO'.")]
         public string Tipo { get; set; } = null!;
     }
 
@@ -61,9 +61,9 @@ namespace Socios.Application.DTOs
         [RegularExpression(@"^\s*\S.{1,98}\S\s*$", ErrorMessage = "El nombre de la prestación debe tener entre 3 y 100 caracteres.")]
         public string Nombre { get; set; } = null!;
 
-        /// <summary>COLABORACION o PRESTACION.</summary>
+        /// <summary>COLABORACION (para colaboradores) o SERVICIO (para proveedores).</summary>
         [Required(ErrorMessage = "El tipo de la prestación es obligatorio.")]
-        [AllowedValues("COLABORACION", "PRESTACION", ErrorMessage = "El tipo debe ser 'COLABORACION' o 'PRESTACION'.")]
+        [AllowedValues("COLABORACION", "SERVICIO", ErrorMessage = "El tipo debe ser 'COLABORACION' o 'SERVICIO'.")]
         public string Tipo { get; set; } = null!;
     }
 }

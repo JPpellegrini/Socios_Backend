@@ -21,6 +21,12 @@ namespace Socios.Application.Interfaces
         /// </summary>
         Task<List<PrestacionDto>> ListarAsync(string? tipo = null, string? estado = null);
 
+        /// <summary>
+        /// Indica si la prestación está en uso: asignada a algún colaborador o proveedor (en
+        /// cualquier estado) o con movimientos de caja registrados. Solo lectura.
+        /// </summary>
+        Task<bool> EstaEnUsoAsync(int idPrestacion);
+
         /// <summary>La prestación trackeada, para modificarla. null si no existe.</summary>
         Task<Prestacion?> ObtenerAsync(int idPrestacion);
 

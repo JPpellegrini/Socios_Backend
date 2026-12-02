@@ -51,6 +51,13 @@ namespace Socios.Infrastructure.Repositories
                 .ToListAsync();
         }
 
+        public async Task<bool> EstaEnUsoAsync(int idPrestacion)
+        {
+            return await _context.Colaboradores.AnyAsync(c => c.Id_Prestacion == idPrestacion)
+                || await _context.Proveedores.AnyAsync(p => p.Id_Prestacion == idPrestacion)
+                || await _context.MovimientoPrestaciones.AnyAsync(m => m.Id_Prestacion == idPrestacion);
+        }
+
         public async Task<Prestacion?> ObtenerAsync(int idPrestacion)
         {
             return await _context.Prestacion.FirstOrDefaultAsync(p => p.Id_Prestacion == idPrestacion);

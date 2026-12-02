@@ -11,7 +11,7 @@ namespace Socios.Infrastructure.Configurations
             builder.ToTable("prestaciones", t =>
             {
                 // La base solo acepta los valores válidos, aunque se cargue por fuera de la API.
-                t.HasCheckConstraint("CK_prestaciones_Tipo", "\"Tipo\" IN ('COLABORACION', 'PRESTACION')");
+                t.HasCheckConstraint("CK_prestaciones_Tipo", "\"Tipo\" IN ('COLABORACION', 'SERVICIO')");
                 t.HasCheckConstraint("CK_prestaciones_Estado", "\"Estado\" IN ('ACTIVA', 'INACTIVA')");
             });
             builder.HasKey(c => c.Id_Prestacion);

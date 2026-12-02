@@ -5,19 +5,21 @@ using Socios.Domain.Entities;
 namespace Socios.Application.UseCases.Prestaciones
 {
     /// <summary>
-    /// Regla común para asignar una prestación (servicio prestado) a un proveedor o colaborador.
+    /// Regla común para asignar una prestación a un proveedor o colaborador.
     /// </summary>
     public static class PrestacionAsignacion
     {
         /// <summary>
         /// La prestación tiene que existir, estar ACTIVA y ser del tipo que corresponde a quien
-        /// la recibe: COLABORACION para un colaborador, PRESTACION para un proveedor
-        /// (<paramref name="tipoRequerido"/>).
+        /// la recibe (<paramref name="tipoRequerido"/>): COLABORACION para un colaborador (lo que
+        /// aporta al Centro), SERVICIO para un proveedor (lo que el Centro le paga). Así la caja
+        /// nunca recibe una colaboración con un servicio ni un pago a proveedor con una colaboración.
         ///
         /// Excepción: al modificar, si se deja la misma prestación que ya tenía
-        /// (<paramref name="idPrestacionActual"/>), se acepta aunque después se haya dado de baja
-        /// o se le haya cambiado el tipo, para poder editar los demás datos sin obligar a cambiar
-        /// el servicio.
+        /// (<paramref name="idPrestacionActual"/>), se acepta aunque después se haya dado de baja,
+        /// para poder editar los demás datos sin obligar a cambiar el servicio. El tipo de una
+        /// prestación en uso no se puede cambiar (ver PrestacionUseCase.ModificarAsync), así que
+        /// la que ya tenía sigue siendo del tipo correcto.
         /// </summary>
         public static async Task ValidarAsync(IPrestacionRepository prestaciones, int idPrestacion, string tipoRequerido, int? idPrestacionActual = null)
         {
@@ -33,7 +35,7 @@ namespace Socios.Application.UseCases.Prestaciones
             if (datos.Tipo != tipoRequerido)
                 throw new ReglaNegocioException(tipoRequerido == Prestacion.TipoColaboracion
                     ? "A un colaborador solo se le pueden asignar prestaciones de tipo COLABORACION."
-                    : "A un proveedor solo se le pueden asignar prestaciones de tipo PRESTACION.");
+                    : "A un proveedor solo se le pueden asignar prestaciones de tipo SERVICIO.");
         }
     }
 }

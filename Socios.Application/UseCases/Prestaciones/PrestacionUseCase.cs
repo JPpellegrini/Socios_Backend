@@ -70,10 +70,20 @@ namespace Socios.Application.UseCases.Prestaciones
         /// Modificación del nombre y el tipo. Mismas reglas que el alta para el nombre (sin contar
         /// a la propia prestación). Se puede modificar aunque esté inactiva. Los proveedores y
         /// colaboradores que la tienen asignada pasan a mostrar el nombre nuevo.
+        ///
+        /// El TIPO no se puede cambiar si la prestación está en uso (asignada a un colaborador o
+        /// proveedor, o con movimientos de caja): un colaborador quedaría con un SERVICIO o un
+        /// proveedor con una COLABORACION, y la caja registraría cobros y pagos con la prestación
+        /// equivocada. En ese caso hay que crear otra prestación del tipo correcto.
         /// </summary>
         public async Task<PrestacionDto> ModificarAsync(int idPrestacion, PrestacionModificarDto dto)
         {
             var prestacion = await ObtenerExistenteAsync(idPrestacion);
+
+            if (dto.Tipo != prestacion.Tipo && await _prestaciones.EstaEnUsoAsync(idPrestacion))
+                throw new ReglaNegocioException(
+                    $"No se puede cambiar el tipo de la prestación '{prestacion.NombrePrestacion}': está asignada a " +
+                    "colaboradores o proveedores, o tiene movimientos de caja. Cree una prestación nueva del tipo correcto.");
 
             var nombre = NormalizarNombre(dto.Nombre);
             await ValidarNombreLibreAsync(nombre, idExcluida: idPrestacion);

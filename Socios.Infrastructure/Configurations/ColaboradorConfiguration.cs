@@ -20,6 +20,9 @@ namespace Socios.Infrastructure.Configurations
                 .WithMany()
                 .HasForeignKey(c => c.Id_Entidad)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // Una entidad tiene una sola ficha de colaborador → una sola prestación (COLABORACION).
+            builder.HasIndex(c => c.Id_Entidad).IsUnique();
         }
     }
 }

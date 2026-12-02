@@ -62,7 +62,7 @@ namespace Socios.Application.UseCases.Proveedores
                 throw new ReglaNegocioException("El CUIT/CUIL debe tener 11 dígitos.");
 
             // El servicio prestado (prestación) tiene que existir, estar activa y ser del tipo que corresponde.
-            await PrestacionAsignacion.ValidarAsync(_prestaciones, dto.IdPrestacion!.Value, Prestacion.TipoPrestacion);
+            await PrestacionAsignacion.ValidarAsync(_prestaciones, dto.IdPrestacion!.Value, Prestacion.TipoServicio);
 
             // ¿Ya existe una entidad con ese documento? Se busca por DNI o por CUIT según el tipo.
             var entidad = tipoDocumento == "DNI"
@@ -158,7 +158,7 @@ namespace Socios.Application.UseCases.Proveedores
 
             // El servicio prestado (prestación) tiene que existir, estar activa y ser del tipo que corresponde, salvo que se
             // mantenga la que ya tenía (aunque se haya dado de baja después).
-            await PrestacionAsignacion.ValidarAsync(_prestaciones, dto.IdPrestacion!.Value, Prestacion.TipoPrestacion, proveedor.Id_Prestacion);
+            await PrestacionAsignacion.ValidarAsync(_prestaciones, dto.IdPrestacion!.Value, Prestacion.TipoServicio, proveedor.Id_Prestacion);
 
             // Datos de la entidad (empresa/persona) y domicilio.
             entidad.RazonSocial = dto.RazonSocial.Trim();

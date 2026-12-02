@@ -249,7 +249,8 @@ namespace Socios.Infrastructure.Migrations
 
                     b.HasKey("Id_Colaborador");
 
-                    b.HasIndex("Id_Entidad");
+                    b.HasIndex("Id_Entidad")
+                        .IsUnique();
 
                     b.HasIndex("Id_Prestacion");
 
@@ -1323,7 +1324,7 @@ namespace Socios.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_prestaciones_Estado", "\"Estado\" IN ('ACTIVA', 'INACTIVA')");
 
-                            t.HasCheckConstraint("CK_prestaciones_Tipo", "\"Tipo\" IN ('COLABORACION', 'PRESTACION')");
+                            t.HasCheckConstraint("CK_prestaciones_Tipo", "\"Tipo\" IN ('COLABORACION', 'SERVICIO')");
                         });
 
                     b.HasData(
@@ -1332,28 +1333,42 @@ namespace Socios.Infrastructure.Migrations
                             Id_Prestacion = 1,
                             Estado = "ACTIVA",
                             NombrePrestacion = "PODOLOGÍA",
-                            Tipo = "PRESTACION"
+                            Tipo = "COLABORACION"
                         },
                         new
                         {
                             Id_Prestacion = 2,
                             Estado = "ACTIVA",
                             NombrePrestacion = "CARDIOLOGÍA",
-                            Tipo = "PRESTACION"
+                            Tipo = "COLABORACION"
                         },
                         new
                         {
                             Id_Prestacion = 3,
-                            Estado = "ACTIVA",
+                            Estado = "INACTIVA",
                             NombrePrestacion = "ALQUILER SALÓN",
-                            Tipo = "PRESTACION"
+                            Tipo = "SERVICIO"
                         },
                         new
                         {
                             Id_Prestacion = 4,
                             Estado = "ACTIVA",
                             NombrePrestacion = "COMISIÓN COBRADOR",
-                            Tipo = "PRESTACION"
+                            Tipo = "SERVICIO"
+                        },
+                        new
+                        {
+                            Id_Prestacion = 1001,
+                            Estado = "ACTIVA",
+                            NombrePrestacion = "INSUMOS MÉDICOS",
+                            Tipo = "SERVICIO"
+                        },
+                        new
+                        {
+                            Id_Prestacion = 1002,
+                            Estado = "ACTIVA",
+                            NombrePrestacion = "MANTENIMIENTO",
+                            Tipo = "SERVICIO"
                         });
                 });
 
@@ -1373,7 +1388,8 @@ namespace Socios.Infrastructure.Migrations
 
                     b.HasKey("Id_Proveedor");
 
-                    b.HasIndex("Id_Entidad");
+                    b.HasIndex("Id_Entidad")
+                        .IsUnique();
 
                     b.HasIndex("Id_Prestacion");
 
@@ -1384,19 +1400,19 @@ namespace Socios.Infrastructure.Migrations
                         {
                             Id_Proveedor = 1001,
                             Id_Entidad = 1001,
-                            Id_Prestacion = 1
+                            Id_Prestacion = 1001
                         },
                         new
                         {
                             Id_Proveedor = 1002,
                             Id_Entidad = 1002,
-                            Id_Prestacion = 2
+                            Id_Prestacion = 1001
                         },
                         new
                         {
                             Id_Proveedor = 1003,
                             Id_Entidad = 1003,
-                            Id_Prestacion = 3
+                            Id_Prestacion = 1002
                         },
                         new
                         {

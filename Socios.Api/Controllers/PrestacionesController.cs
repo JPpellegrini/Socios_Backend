@@ -21,7 +21,7 @@ namespace Socios.Api.Controllers
         /// Listado de prestaciones ordenado por nombre.
         ///   - estado: ACTIVA (por defecto, para los desplegables de proveedores y colaboradores),
         ///     INACTIVA o TODOS (para la pantalla de gestión).
-        ///   - tipo: COLABORACION o PRESTACION; vacío = ambos.
+        ///   - tipo: COLABORACION o SERVICIO; vacío = ambos.
         ///   - nombre: parte del nombre, sin distinguir mayúsculas ni tildes ("cardio" → CARDIOLOGÍA).
         /// Valores inválidos → 400. Sin prestaciones → 200 con lista vacía.
         /// </summary>
@@ -32,7 +32,7 @@ namespace Socios.Api.Controllers
         }
 
         /// <summary>
-        /// Alta de una prestación con nombre y tipo (COLABORACION o PRESTACION); se crea ACTIVA.
+        /// Alta de una prestación con nombre y tipo (COLABORACION o SERVICIO); se crea ACTIVA.
         /// El nombre se guarda en mayúsculas y no puede repetirse (sin distinguir mayúsculas ni
         /// tildes, contando también las inactivas).
         ///   - Nombre fuera de 3 a 100 caracteres o tipo inválido → 400 (via [ApiController]).
@@ -51,6 +51,8 @@ namespace Socios.Api.Controllers
         ///   - Nombre o tipo inválido            → 400.
         ///   - No existe la prestación           → 404.
         ///   - Otra prestación ya usa ese nombre → 409.
+        ///   - Cambio de tipo de una prestación en uso (asignada a colaboradores/proveedores
+        ///     o con movimientos de caja)       → 409.
         /// </summary>
         [HttpPut("modificar/{idPrestacion:int}")]
         public async Task<IActionResult> ModificarAsync(int idPrestacion, [FromBody] PrestacionModificarDto dto)

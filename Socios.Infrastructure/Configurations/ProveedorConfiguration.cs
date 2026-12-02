@@ -22,6 +22,9 @@ namespace Socios.Infrastructure.Configurations
                 .WithMany()
                 .HasForeignKey(p => p.Id_Entidad)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // Una entidad tiene una sola ficha de proveedor → una sola prestación (SERVICIO).
+            builder.HasIndex(p => p.Id_Entidad).IsUnique();
         }
     }
 }
