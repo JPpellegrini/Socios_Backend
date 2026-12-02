@@ -111,6 +111,7 @@ builder.Services.AddScoped<IMetodoPagoRepository, MetodoPagoRepository>();
 builder.Services.AddScoped<ICuentaRepository, CuentaRepository>();
 builder.Services.AddScoped<IDetalleMovimientoRepository, DetalleMovimientoRepository>();
 builder.Services.AddScoped<IMovimientoPrestacionRepository, MovimientoPrestacionRepository>();
+builder.Services.AddScoped<ICierreContableRepository, CierreContableRepository>();
 
 // Unidad de trabajo (dueña de la transacción) y casos de uso (orquestan la lógica)
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
