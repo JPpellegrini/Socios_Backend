@@ -15,9 +15,13 @@ namespace Socios.Application.UseCases.ConfiguracionCuotas
 
         /// <summary>
         /// Modifica la cuota de SEPELIO "hasta el tope": importe + tope de edad (en el plan
-        /// asociado). Actualiza la fecha de última modificación.
+        /// asociado). Actualiza la fecha de última modificación. Si el tope cambia, registra la
+        /// auditoría (fecha, usuario, valor anterior y nuevo) en la misma transacción.
         /// </summary>
-        Task ModificarSepelioHastaAsync(SepelioHastaModificarDto dto);
+        Task ModificarSepelioHastaAsync(SepelioHastaModificarDto dto, int idUsuario);
+
+        /// <summary>Cambios del tope de edad registrados, del más reciente al más antiguo.</summary>
+        Task<List<AuditoriaEdadTopeDto>> ListarAuditoriaEdadTopeAsync(AuditoriaEdadTopeFiltroDto filtro);
 
         /// <summary>
         /// Modifica la cuota de SEPELIO "más de" (sin tope propio): solo el importe.
