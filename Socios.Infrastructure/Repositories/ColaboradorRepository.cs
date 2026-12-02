@@ -60,23 +60,33 @@ namespace Socios.Infrastructure.Repositories
                 .FirstOrDefaultAsync(et => et.Id_EntidadTipo == idEntidadTipo && et.Id_Tipo == 3);
         }
 
-        public async Task<List<Entidad>> BuscarAsync(string? busqueda)
+        public async Task<List<Colaborador>> BuscarAsync(string? busqueda)
         {
-            var query =
-                from e in _context.Entidades
-                    .Include(e => e.Ciudad)
-                    .Include(e => e.Contactos) // 👈 importante: incluir contactos
-                join et in _context.EntidadTipos on e.Id_Entidad equals et.Id_Entidad
-                where et.Id_Tipo == 3 && et.Estado == "ACTIVO"
-                select e;
+            // Colaboradores activos (EntidadTipo de tipo colaborador, Id_Tipo = 3, en estado ACTIVO),
+            // con su entidad (identidad, domicilio y contactos) y el servicio que prestan.
+            var query = _context.Colaboradores
+                .Include(c => c.Prestacion)
+                .Include(c => c.Entidad!).ThenInclude(e => e.Ciudad)
+                .Include(c => c.Entidad!).ThenInclude(e => e.Contactos)
+                .Where(c => _context.EntidadTipos.Any(et =>
+                    et.Id_Entidad == c.Id_Entidad && et.Id_Tipo == 3 && et.Estado == "ACTIVO"));
 
-            if (!string.IsNullOrEmpty(busqueda))
+            var texto = busqueda?.Trim();
+            if (!string.IsNullOrEmpty(texto))
             {
-                var filtro = busqueda.ToLower();
-                query = query.Where(e =>
-                    e.Dni.ToLower().Contains(filtro) ||
-                    e.Nombre.ToLower().Contains(filtro) ||
-                    e.Apellido.ToLower().Contains(filtro));
+                var patron = $"%{texto}%";
+
+                // El DNI y el CUIT se guardan solo con dígitos: si el usuario escribe guiones o
+                // puntos ("20-12345678-9"), se comparan únicamente los dígitos.
+                var digitos = new string(texto.Where(char.IsDigit).ToArray());
+                var patronDigitos = digitos.Length > 0 ? $"%{digitos}%" : null;
+
+                query = query.Where(c =>
+                    (c.Entidad!.Nombre != null && EF.Functions.ILike(c.Entidad.Nombre, patron)) ||
+                    (c.Entidad.Apellido != null && EF.Functions.ILike(c.Entidad.Apellido, patron)) ||
+                    (c.Entidad.RazonSocial != null && EF.Functions.ILike(c.Entidad.RazonSocial, patron)) ||
+                    (patronDigitos != null && c.Entidad.Dni != null && EF.Functions.ILike(c.Entidad.Dni, patronDigitos)) ||
+                    (patronDigitos != null && c.Entidad.CuitCuil != null && EF.Functions.ILike(c.Entidad.CuitCuil, patronDigitos)));
             }
 
             return await query.ToListAsync();
