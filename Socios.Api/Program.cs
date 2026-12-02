@@ -84,6 +84,7 @@ builder.Services.AddScoped<IColaboradorRepository, ColaboradorRepository>();
 builder.Services.AddScoped<ITipoCuotaRepository, TipoCuotaRepository>();
 builder.Services.AddScoped<ITipoPlanRepository, TipoPlanRepository>();
 builder.Services.AddScoped<IAuditoriaEdadTopeRepository, AuditoriaEdadTopeRepository>();
+builder.Services.AddScoped<IAuditoriaImporteCuotaRepository, AuditoriaImporteCuotaRepository>();
 builder.Services.AddScoped<ICuotaRepository, CuotaRepository>();
 builder.Services.AddScoped<IMovimientosEntidadRepository, MovimientosEntidadRepository>();
 builder.Services.AddScoped<ISocioEstadoCuentaRepository, SocioEstadoCuentaRepository>();

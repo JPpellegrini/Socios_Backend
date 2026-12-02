@@ -54,6 +54,38 @@ namespace Socios.Infrastructure.Migrations
                     b.ToTable("auditoria_edad_tope", (string)null);
                 });
 
+            modelBuilder.Entity("Socios.Domain.Entities.AuditoriaImporteCuota", b =>
+                {
+                    b.Property<int>("Id_Auditoria")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id_Auditoria"));
+
+                    b.Property<DateTime>("FechaHora")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("Id_TipoCuota")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Id_Usuario")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("ImporteAnterior")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("ImporteNuevo")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id_Auditoria");
+
+                    b.HasIndex("Id_Usuario");
+
+                    b.HasIndex("Id_TipoCuota", "FechaHora");
+
+                    b.ToTable("auditoria_importe_cuota", (string)null);
+                });
+
             modelBuilder.Entity("Socios.Domain.Entities.Caja", b =>
                 {
                     b.Property<int>("Id_Movimiento")
@@ -1865,6 +1897,25 @@ namespace Socios.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("TipoPlan");
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("Socios.Domain.Entities.AuditoriaImporteCuota", b =>
+                {
+                    b.HasOne("Socios.Domain.Entities.TipoCuota", "TipoCuota")
+                        .WithMany()
+                        .HasForeignKey("Id_TipoCuota")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Socios.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("Id_Usuario")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("TipoCuota");
 
                     b.Navigation("Usuario");
                 });
