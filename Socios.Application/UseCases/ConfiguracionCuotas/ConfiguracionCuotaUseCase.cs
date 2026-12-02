@@ -15,6 +15,8 @@ namespace Socios.Application.UseCases.ConfiguracionCuotas
         private readonly ITipoCuotaRepository _tiposCuota;
         private readonly ITipoPlanRepository _tiposPlan;
         private readonly ISocioRepository _socios;
+        private readonly IAuditoriaEdadTopeRepository _auditoriasEdadTope;
+        private readonly IAuditoriaImporteCuotaRepository _auditoriasImporte;
         private readonly IUnitOfWork _unitOfWork;
 
         // Conceptos que este caso de uso maneja.
@@ -26,11 +28,15 @@ namespace Socios.Application.UseCases.ConfiguracionCuotas
             ITipoCuotaRepository tiposCuota,
             ITipoPlanRepository tiposPlan,
             ISocioRepository socios,
+            IAuditoriaEdadTopeRepository auditoriasEdadTope,
+            IAuditoriaImporteCuotaRepository auditoriasImporte,
             IUnitOfWork unitOfWork)
         {
             _tiposCuota = tiposCuota;
             _tiposPlan = tiposPlan;
             _socios = socios;
+            _auditoriasEdadTope = auditoriasEdadTope;
+            _auditoriasImporte = auditoriasImporte;
             _unitOfWork = unitOfWork;
         }
 
@@ -40,8 +46,9 @@ namespace Socios.Application.UseCases.ConfiguracionCuotas
         ///   - Tiene que ser del concepto SOCIO (no se permite editar SEPELIO/NICHO acá,
         ///     porque esos dependen de planes y edad tope).
         /// Además, actualiza la fecha de última modificación.
+        /// Auditoría: si el importe cambia, se registra en la misma transacción.
         /// </summary>
-        public async Task ModificarImporteSocioAsync(ConfiguracionCuotaModificarDto dto)
+        public async Task ModificarImporteSocioAsync(ConfiguracionCuotaModificarDto dto, int idUsuario)
         {
             // Trackeado, para poder modificarlo y que la unidad de trabajo lo confirme.
             var tipoCuota = await _tiposCuota.ObtenerPorIdAsync(dto.Id_TipoCuota!.Value)
@@ -51,9 +58,12 @@ namespace Socios.Application.UseCases.ConfiguracionCuotas
             if (tipoCuota.Concepto != ConceptoSocio)
                 throw new ReglaNegocioException("Solo se puede modificar el importe de la cuota del concepto SOCIO.");
 
+            var ahora = DateTime.Now;
+            RegistrarCambioImporte(tipoCuota, dto.Importe!.Value, idUsuario, ahora);
             tipoCuota.Importe = dto.Importe!.Value;
-            tipoCuota.Fecha_ultimamodif = DateTime.Now;
+            tipoCuota.Fecha_ultimamodif = ahora;
 
+            // Cambio y auditoría se confirman juntos (una sola transacción).
             await _unitOfWork.GuardarCambiosAsync();
         }
 
@@ -72,8 +82,12 @@ namespace Socios.Application.UseCases.ConfiguracionCuotas
         /// El tope se guarda una sola vez acá: la cuota "más de" del mismo plan lo hereda,
         /// así que este cambio también corre la frontera que muestra el "MAS DE n".
         /// Antes de guardar, el cliente puede ver el impacto con <see cref="SimularSepelioHastaAsync"/>.
+        ///
+        /// Auditoría: el tope y el importe se auditan por separado (auditoria_edad_tope y
+        /// auditoria_importe_cuota). Cada uno se registra solo si cambió de verdad, con fecha y
+        /// hora, usuario, valor anterior y valor nuevo, en la misma transacción que el cambio.
         /// </summary>
-        public async Task ModificarSepelioHastaAsync(SepelioHastaModificarDto dto)
+        public async Task ModificarSepelioHastaAsync(SepelioHastaModificarDto dto, int idUsuario)
         {
             // Trackeado, para poder modificarlo y que la unidad de trabajo lo confirme.
             var tipoCuota = await ObtenerCuotaSepelioAsync(dto.Id_TipoCuota!.Value, conTope: true);
@@ -84,11 +98,56 @@ namespace Socios.Application.UseCases.ConfiguracionCuotas
             var tipoPlan = await _tiposPlan.ObtenerPorTipoCuotaAsync(tipoCuota.Id_TipoCuota)
                 ?? throw new InvalidOperationException("La cuota de sepelio no tiene un plan asociado.");
 
-            tipoCuota.Importe = dto.Importe!.Value;
-            tipoCuota.Fecha_ultimamodif = DateTime.Now;
-            tipoPlan.EdadTope = dto.EdadTope!.Value;
+            var ahora = DateTime.Now;
+            var topeAnterior = tipoPlan.EdadTope;
+            var topeNuevo = dto.EdadTope!.Value;
 
+            RegistrarCambioImporte(tipoCuota, dto.Importe!.Value, idUsuario, ahora);
+            tipoCuota.Importe = dto.Importe!.Value;
+            tipoCuota.Fecha_ultimamodif = ahora;
+            tipoPlan.EdadTope = topeNuevo;
+
+            // Auditoría del rango etario: solo si el tope cambió de verdad.
+            if (topeAnterior != topeNuevo)
+                _auditoriasEdadTope.Agregar(new AuditoriaEdadTope
+                {
+                    Id_TipoPlan = tipoPlan.Id_TipoPlan,
+                    FechaHora = ahora,
+                    Id_Usuario = idUsuario,
+                    // El tramo "hasta" siempre tiene tope; el ?? cubre un dato inconsistente sin perder el registro.
+                    EdadTopeAnterior = topeAnterior ?? 0,
+                    EdadTopeNueva = topeNuevo
+                });
+
+            // Cambio y auditoría se confirman juntos (una sola transacción).
             await _unitOfWork.GuardarCambiosAsync();
+        }
+
+        /// <summary>Cambios del tope de edad registrados, del más reciente al más antiguo.</summary>
+        public Task<List<AuditoriaEdadTopeDto>> ListarAuditoriaEdadTopeAsync(AuditoriaEdadTopeFiltroDto filtro) =>
+            _auditoriasEdadTope.ListarAsync(filtro);
+
+        /// <summary>Cambios de importe registrados, del más reciente al más antiguo.</summary>
+        public Task<List<AuditoriaImporteCuotaDto>> ListarAuditoriaImporteCuotaAsync(AuditoriaImporteCuotaFiltroDto filtro) =>
+            _auditoriasImporte.ListarAsync(filtro);
+
+        /// <summary>
+        /// Marca el registro de auditoría del importe si cambia (se llama ANTES de asignar el importe
+        /// nuevo). Lo confirma la unidad de trabajo junto con el cambio.
+        /// </summary>
+        private void RegistrarCambioImporte(TipoCuota tipoCuota, decimal importeNuevo, int idUsuario, DateTime ahora)
+        {
+            if (tipoCuota.Importe == importeNuevo)
+                return;
+
+            _auditoriasImporte.Agregar(new AuditoriaImporteCuota
+            {
+                Id_TipoCuota = tipoCuota.Id_TipoCuota,
+                FechaHora = ahora,
+                Id_Usuario = idUsuario,
+                ImporteAnterior = tipoCuota.Importe,
+                ImporteNuevo = importeNuevo
+            });
         }
 
         /// <summary>
@@ -114,17 +173,21 @@ namespace Socios.Application.UseCases.ConfiguracionCuotas
         /// Solo cambia el importe y actualiza la fecha de última modificación. La edad no se
         /// toca: va desde el tope de su cuota hermana hasta el infinito.
         /// El importe no puede ser menor al de la cuota "hasta el tope" del mismo plan.
+        /// Auditoría: si el importe cambia, se registra en la misma transacción.
         /// </summary>
-        public async Task ModificarSepelioMasDeAsync(SepelioMasDeModificarDto dto)
+        public async Task ModificarSepelioMasDeAsync(SepelioMasDeModificarDto dto, int idUsuario)
         {
             // Trackeado, para poder modificarlo y que la unidad de trabajo lo confirme.
             var tipoCuota = await ObtenerCuotaSepelioAsync(dto.Id_TipoCuota!.Value, conTope: false);
             var (hasta, _) = await ObtenerTramosDelPlanAsync(tipoCuota.Id_TipoCuota);
             ValidarCoherenciaImportes(hasta.TipoCuota.Importe, dto.Importe!.Value);
 
+            var ahora = DateTime.Now;
+            RegistrarCambioImporte(tipoCuota, dto.Importe!.Value, idUsuario, ahora);
             tipoCuota.Importe = dto.Importe!.Value;
-            tipoCuota.Fecha_ultimamodif = DateTime.Now;
+            tipoCuota.Fecha_ultimamodif = ahora;
 
+            // Cambio y auditoría se confirman juntos (una sola transacción).
             await _unitOfWork.GuardarCambiosAsync();
         }
 

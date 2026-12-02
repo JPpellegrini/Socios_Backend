@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Socios.Application.DTOs;
@@ -45,7 +46,7 @@ namespace Socios.Api.Controllers
         [HttpPut("modificar-socio")]
         public async Task<IActionResult> ModificarImporteSocioAsync([FromBody] ConfiguracionCuotaModificarDto dto)
         {
-            await _configuracionCuotaUseCase.ModificarImporteSocioAsync(dto);
+            await _configuracionCuotaUseCase.ModificarImporteSocioAsync(dto, IdUsuarioActual);
 
             return Ok(new { mensaje = "El importe de la cuota de socio fue modificado correctamente." });
         }
@@ -63,7 +64,7 @@ namespace Socios.Api.Controllers
         [HttpPut("modificar-sepelio-con-tope")]
         public async Task<IActionResult> ModificarSepelioHastaAsync([FromBody] SepelioHastaModificarDto dto)
         {
-            await _configuracionCuotaUseCase.ModificarSepelioHastaAsync(dto);
+            await _configuracionCuotaUseCase.ModificarSepelioHastaAsync(dto, IdUsuarioActual);
 
             return Ok(new { mensaje = "La cuota de sepelio (con tope) fue modificada correctamente." });
         }
@@ -79,9 +80,47 @@ namespace Socios.Api.Controllers
         [HttpPut("modificar-sepelio-sin-tope")]
         public async Task<IActionResult> ModificarSepelioMasDeAsync([FromBody] SepelioMasDeModificarDto dto)
         {
-            await _configuracionCuotaUseCase.ModificarSepelioMasDeAsync(dto);
+            await _configuracionCuotaUseCase.ModificarSepelioMasDeAsync(dto, IdUsuarioActual);
 
             return Ok(new { mensaje = "La cuota de sepelio (más de) fue modificada correctamente." });
+        }
+
+        /// <summary>
+        /// Auditoría de los cambios de importe de las cuotas (SOCIO y SEPELIO): fecha y hora,
+        /// usuario, concepto, plan y tramo (en sepelio), importe anterior y nuevo, del más
+        /// reciente al más antiguo. Filtros opcionales: concepto (SOCIO / SEPELIO), plan (A / B)
+        /// y rango de fechas (ambas inclusive).
+        ///   - Concepto o plan inválido, o desde > hasta → 400.
+        ///   - Sin registros → 200 con lista vacía.
+        /// </summary>
+        [HttpGet("auditoria-importe-cuota")]
+        public async Task<IActionResult> AuditoriaImporteCuotaAsync([FromQuery] AuditoriaImporteCuotaFiltroDto filtro)
+        {
+            if (filtro.FechaDesde.HasValue && filtro.FechaHasta.HasValue && filtro.FechaDesde.Value.Date > filtro.FechaHasta.Value.Date)
+                return BadRequest("La fecha desde no puede ser posterior a la fecha hasta.");
+
+            return Ok(await _configuracionCuotaUseCase.ListarAuditoriaImporteCuotaAsync(filtro));
+        }
+
+        /// <summary>
+        /// Usuario autenticado (lo asigna BasicAuthenticationHandler en el claim NameIdentifier):
+        /// queda registrado en la auditoría de los cambios de tope e importe.
+        /// </summary>
+        private int IdUsuarioActual => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+        /// <summary>
+        /// Auditoría de los cambios del tope de edad (rango etario) de los planes de sepelio:
+        /// fecha y hora, usuario, plan, valor anterior y valor nuevo, del más reciente al más
+        /// antiguo. Filtros opcionales: plan (A / B) y rango de fechas (ambas inclusive).
+        /// Sin registros → 200 con lista vacía.
+        /// </summary>
+        [HttpGet("auditoria-edad-tope")]
+        public async Task<IActionResult> AuditoriaEdadTopeAsync([FromQuery] AuditoriaEdadTopeFiltroDto filtro)
+        {
+            if (filtro.FechaDesde.HasValue && filtro.FechaHasta.HasValue && filtro.FechaDesde.Value.Date > filtro.FechaHasta.Value.Date)
+                return BadRequest("La fecha desde no puede ser posterior a la fecha hasta.");
+
+            return Ok(await _configuracionCuotaUseCase.ListarAuditoriaEdadTopeAsync(filtro));
         }
 
         /// <summary>

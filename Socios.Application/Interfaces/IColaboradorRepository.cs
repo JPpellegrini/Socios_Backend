@@ -11,7 +11,11 @@ namespace Socios.Application.Interfaces
         Task<Colaborador> AddAsync(Colaborador colaborador);
         Task UpdateAsync(Colaborador colaborador);
         Task DeleteAsync(int idColaborador);
-        Task<List<Entidad>> BuscarAsync(string? busqueda);
+        /// <summary>
+        /// Colaboradores activos con su entidad y su prestación. La búsqueda compara nombre,
+        /// apellido, razón social, DNI y CUIT/CUIL.
+        /// </summary>
+        Task<List<Colaborador>> BuscarAsync(string? busqueda);
         Task<EntidadTipo?> ObtenerEntidadTipoAsync(int idEntidadTipo);
         void ActualizarEntidadTipo(EntidadTipo entidadTipo);
         Task RegistrarBajaAsync(EntidadBaja baja);

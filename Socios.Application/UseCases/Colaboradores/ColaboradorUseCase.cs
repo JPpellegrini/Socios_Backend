@@ -37,27 +37,34 @@ namespace Socios.Application.UseCases.Colaboradores
         {
             var colaboradores = await _colaboradores.BuscarAsync(busqueda);
 
-            return colaboradores.Select(e => new ColaboradorDto
+            return colaboradores.Select(col =>
             {
-                Id_Entidad = e.Id_Entidad,
-                Dni = e.Dni,
-                CuitCuil = e.CuitCuil,
-                Nombre = e.Nombre,
-                Apellido = e.Apellido,
-                Sexo = e.Sexo,
-                Nacimiento = e.Nacimiento,
-                Calle = e.Calle,
-                Altura = e.Altura,
-                Observacion = e.Observacion,
-                Ciudad = e.Ciudad,
-                Telefonos = e.Contactos
-                    .Where(c => c.Tipo == "TELEFONO")
-                    .Select(c => c.ContactoEntidad)
-                    .ToList(),
-                Emails = e.Contactos
-                    .Where(c => c.Tipo == "MAIL")
-                    .Select(c => c.ContactoEntidad)
-                    .ToList()
+                var e = col.Entidad!;
+                return new ColaboradorDto
+                {
+                    Id_Entidad = e.Id_Entidad,
+                    Dni = e.Dni,
+                    CuitCuil = e.CuitCuil,
+                    Nombre = e.Nombre,
+                    Apellido = e.Apellido,
+                    RazonSocial = e.RazonSocial,
+                    Sexo = e.Sexo,
+                    Nacimiento = e.Nacimiento,
+                    Calle = e.Calle,
+                    Altura = e.Altura,
+                    Observacion = e.Observacion,
+                    Ciudad = e.Ciudad,
+                    Telefonos = e.Contactos
+                        .Where(c => c.Tipo == "TELEFONO")
+                        .Select(c => c.ContactoEntidad)
+                        .ToList(),
+                    Emails = e.Contactos
+                        .Where(c => c.Tipo == "MAIL")
+                        .Select(c => c.ContactoEntidad)
+                        .ToList(),
+                    IdPrestacion = col.Id_Prestacion,
+                    ServicioPrestado = col.Prestacion?.NombrePrestacion
+                };
             }).ToList();
         }
         /// <summary>
