@@ -19,6 +19,7 @@ using Socios.Application.UseCases.ConfiguracionCuotas;
 using Socios.Application.UseCases.Cuotas;
 using Socios.Application.UseCases.Pagos;
 using Socios.Application.UseCases.CajaDiaria;
+using Socios.Application.UseCases.CierresContables;
 using Socios.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -129,6 +130,7 @@ builder.Services.AddScoped<ICuotaUseCase, CuotaUseCase>();
 builder.Services.AddScoped<IPagoCuotaUseCase, PagoCuotaUseCase>();
 builder.Services.AddScoped<ICajaDiariaUseCase, CajaDiariaUseCase>();
 builder.Services.AddScoped<IMovimientoCajaUseCase, MovimientoCajaUseCase>();
+builder.Services.AddScoped<ICierreContableUseCase, CierreContableUseCase>();
 
 #endregion
 

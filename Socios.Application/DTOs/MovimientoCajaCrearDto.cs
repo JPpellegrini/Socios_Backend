@@ -6,7 +6,8 @@ namespace Socios.Application.DTOs
     /// <summary>
     /// Datos de la pantalla "Movimiento": ingresos y egresos que no son cobro de cuotas ni
     /// transferencias (colaboraciones, alquiler del salón, pagos a proveedores y empleados,
-    /// ajustes de diferencia). Usuario y fecha/hora no se reciben: salen del login y del servidor.
+    /// ajustes de diferencia). Usuario y fecha/hora no se reciben: salen del login y del servidor
+    /// (única excepción: el ajuste admite una fecha anterior, ver <see cref="Fecha"/>).
     /// Qué se exige de cada campo depende del motivo (ver GET api/v1/caja/movimientos/motivos).
     /// </summary>
     public class MovimientoCajaCrearDto : IValidatableObject
@@ -40,6 +41,14 @@ namespace Socios.Application.DTOs
         /// asignada al colaborador/proveedor; si se envía, tiene que ser esa.
         /// </summary>
         public int? IdPrestacion { get; set; }
+
+        /// <summary>
+        /// Fecha del movimiento (se ignora la hora). SOLO en el AJUSTE DIFERENCIA CAJA y opcional:
+        /// sin valor se usa la fecha y hora actuales. Tiene que estar dentro de los últimos 5 días
+        /// hábiles contando hoy (lunes a viernes, sin descontar feriados; el viernes 04/12 la más
+        /// antigua es el lunes 30/11) y no puede caer en un mes ya cerrado.
+        /// </summary>
+        public DateTime? Fecha { get; set; }
 
         /// <summary>Comentario opcional de la cajera.</summary>
         [MaxLength(150, ErrorMessage = "La observación admite como máximo 150 caracteres.")]

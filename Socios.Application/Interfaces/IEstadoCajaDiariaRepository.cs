@@ -31,6 +31,13 @@ namespace Socios.Application.Interfaces
         /// </summary>
         Task BloquearCajasCompartidoAsync();
 
+        /// <summary>
+        /// Cajas abiertas ahora (de cualquier usuario: su último evento es una APERTURA) que se
+        /// abrieron antes de la fecha indicada, con el usuario cargado. Lo usa el cierre de mes:
+        /// no se puede cerrar un mes si queda una caja abierta desde ese mes o uno anterior.
+        /// </summary>
+        Task<List<EstadoCajaDiaria>> ListarCajasAbiertasAntesDeAsync(DateTime fechaExclusiva);
+
         /// <summary>Próximo número de caja: el mayor usado + 1 (1 si no hay ninguno).</summary>
         Task<int> ObtenerSiguienteNroCajaAsync();
 

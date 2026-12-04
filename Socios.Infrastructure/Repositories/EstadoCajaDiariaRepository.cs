@@ -37,6 +37,23 @@ namespace Socios.Infrastructure.Repositories
             return ultimo is not null && ultimo.Tipo == TipoApertura ? ultimo : null;
         }
 
+        public async Task<List<EstadoCajaDiaria>> ListarCajasAbiertasAntesDeAsync(DateTime fechaExclusiva)
+        {
+            // Misma definición que ObtenerCajaAbiertaAsync: una APERTURA que es el último evento de
+            // su usuario (no hay otro evento posterior del mismo usuario).
+            return await _context.EstadosCajaDiaria
+                .AsNoTracking()
+                .Include(c => c.Usuario)
+                .Where(c => c.Tipo == TipoApertura
+                    && c.FechaHora < fechaExclusiva
+                    && !_context.EstadosCajaDiaria.Any(x =>
+                        x.Id_Usuario == c.Id_Usuario
+                        && (x.FechaHora > c.FechaHora
+                            || (x.FechaHora == c.FechaHora && x.Id_CajaDiaria > c.Id_CajaDiaria))))
+                .OrderBy(c => c.FechaHora)
+                .ToListAsync();
+        }
+
         public async Task<EstadoCajaDiaria?> ObtenerUltimoCierreAsync(int idUsuario)
         {
             return await _context.EstadosCajaDiaria

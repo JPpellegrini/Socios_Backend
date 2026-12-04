@@ -1,12 +1,15 @@
 using Microsoft.EntityFrameworkCore;
 using Socios.Application.DTOs;
 using Socios.Application.Interfaces;
+using Socios.Domain.Entities;
 using Socios.Infrastructure.Context;
 
 namespace Socios.Infrastructure.Repositories
 {
     public class CierreContableRepository : ICierreContableRepository
     {
+        private const string TipoMensual = "MENSUAL";
+
         private readonly SociosDbContext _context;
 
         public CierreContableRepository(SociosDbContext context)
@@ -44,6 +47,27 @@ namespace Socios.Infrastructure.Repositories
                     Usuario = c.Usuario.UsuarioNombre
                 })
                 .ToListAsync();
+        }
+
+        public async Task<bool> ExisteCierreMensualAsync(int mes, int anio)
+        {
+            return await _context.CierresContables
+                .AnyAsync(c => c.Tipo == TipoMensual && c.Mes_Periodo == mes && c.Anio_Periodo == anio);
+        }
+
+        public async Task<CierreContable?> ObtenerUltimoCierreMensualAsync()
+        {
+            return await _context.CierresContables
+                .AsNoTracking()
+                .Where(c => c.Tipo == TipoMensual)
+                .OrderByDescending(c => c.Anio_Periodo)
+                .ThenByDescending(c => c.Mes_Periodo)
+                .FirstOrDefaultAsync();
+        }
+
+        public void Agregar(CierreContable cierre)
+        {
+            _context.CierresContables.Add(cierre);
         }
     }
 }

@@ -51,8 +51,11 @@ namespace Socios.Application.UseCases.CajaDiaria
             new("ALQUILER SALÓN", TipoIngreso, EntidadCualquiera, false),
             new("PAGO A PROVEEDOR", TipoEgreso, EntidadProveedor, true),
             new("PAGO A EMPLEADOS", TipoEgreso, EntidadEmpleado, false),
-            new("AJUSTE DIFERENCIA CAJA", null, EntidadCentro, false),
+            new(MotivoAjuste, null, EntidadCentro, false),
         };
+
+        /// <summary>El único motivo que admite fecha anterior a hoy (ver <see cref="FechaAjuste"/>).</summary>
+        private const string MotivoAjuste = "AJUSTE DIFERENCIA CAJA";
 
         private static IEnumerable<string> NombresMotivos => Reglas.Select(r => r.Nombre);
 
@@ -68,6 +71,7 @@ namespace Socios.Application.UseCases.CajaDiaria
         private readonly IPrestacionRepository _prestaciones;
         private readonly IMovimientoPrestacionRepository _movimientosPrestaciones;
         private readonly IComprobanteMovimientoPdf _comprobantePdf;
+        private readonly ICierreContableRepository _cierres;
         private readonly IUnitOfWork _unitOfWork;
 
         public MovimientoCajaUseCase(
@@ -83,6 +87,7 @@ namespace Socios.Application.UseCases.CajaDiaria
             IPrestacionRepository prestaciones,
             IMovimientoPrestacionRepository movimientosPrestaciones,
             IComprobanteMovimientoPdf comprobantePdf,
+            ICierreContableRepository cierres,
             IUnitOfWork unitOfWork)
         {
             _caja = caja;
@@ -97,6 +102,7 @@ namespace Socios.Application.UseCases.CajaDiaria
             _prestaciones = prestaciones;
             _movimientosPrestaciones = movimientosPrestaciones;
             _comprobantePdf = comprobantePdf;
+            _cierres = cierres;
             _unitOfWork = unitOfWork;
         }
 
@@ -156,10 +162,18 @@ namespace Socios.Application.UseCases.CajaDiaria
             var esEfectivo = cuenta.NombreCuenta == CuentaSegunMetodoPago.Efectivo;
 
             var observacion = ArmarObservacion(regla, tipo, prestacion, dto.Observacion);
+            var fechaAnterior = ResolverFechaAnterior(regla, dto.Fecha);
 
             return await _unitOfWork.EjecutarEnTransaccionAsync(async () =>
             {
+                // Exclusivo: además de lo de la caja, no se cruza con un cierre de mes en curso.
                 await _cajasDiarias.BloquearCajasAsync();
+
+                if (fechaAnterior.HasValue
+                    && await _cierres.ExisteCierreMensualAsync(fechaAnterior.Value.Month, fechaAnterior.Value.Year))
+                    throw new ReglaNegocioException(
+                        $"No se puede registrar el ajuste con fecha {fechaAnterior.Value.ToString("dd/MM/yyyy", CulturaAr)}: " +
+                        $"{CierresContables.Periodo.Texto(fechaAnterior.Value.Month, fechaAnterior.Value.Year)} ya está cerrado.");
 
                 var apertura = await _cajasDiarias.ObtenerCajaAbiertaAsync(idUsuario)
                     ?? throw new ReglaNegocioException("No tiene una caja abierta: debe abrir la caja antes de registrar un movimiento.");
@@ -187,7 +201,8 @@ namespace Socios.Application.UseCases.CajaDiaria
                 var movimiento = new Caja
                 {
                     Id_CajaDiaria = apertura.Id_CajaDiaria,
-                    FechaHoraMov = DateTime.Now,
+                    // Ajuste con fecha anterior: ese día a las 00:00 (no hay una hora real que registrar).
+                    FechaHoraMov = fechaAnterior ?? DateTime.Now,
                     Tipo_Movimiento = tipo,
                     Id_Entidad = idEntidad,
                     Monto = importe,
@@ -232,6 +247,36 @@ namespace Socios.Application.UseCases.CajaDiaria
                     "No se encontró el movimiento indicado (las cuotas y las transferencias tienen su propio comprobante).");
 
             return _comprobantePdf.Generar(comprobante);
+        }
+
+        /// <summary>
+        /// Fecha del movimiento cuando es ANTERIOR a hoy; null si no se envió o es hoy (entonces se
+        /// usa la fecha y hora actuales). Solo el ajuste admite fecha, sin ser futura y hasta
+        /// dentro de los últimos <see cref="FechaAjuste.DiasHabiles"/> días hábiles contando hoy. Que el mes no esté
+        /// cerrado se controla dentro de la transacción, con el bloqueo tomado.
+        /// </summary>
+        private static DateTime? ResolverFechaAnterior(ReglaMotivo regla, DateTime? fechaEnviada)
+        {
+            if (!fechaEnviada.HasValue)
+                return null;
+
+            if (regla.Nombre != MotivoAjuste)
+                throw new ReglaNegocioException(
+                    $"El motivo {regla.Nombre} no admite fecha: se registra con la fecha y hora actuales.");
+
+            var fecha = fechaEnviada.Value.Date;
+            var hoy = DateTime.Today;
+
+            if (fecha > hoy)
+                throw new ReglaNegocioException("La fecha del ajuste no puede ser posterior a hoy.");
+
+            var minima = FechaAjuste.FechaMinima(hoy);
+            if (fecha < minima)
+                throw new ReglaNegocioException(
+                    $"La fecha del ajuste tiene que estar dentro de los últimos {FechaAjuste.DiasHabiles} días hábiles (contando hoy): " +
+                    $"la más antigua permitida es el {minima.ToString("dd/MM/yyyy", CulturaAr)}.");
+
+            return fecha == hoy ? null : fecha;
         }
 
         /// <summary>El tipo lo fija el motivo; solo el ajuste lo elige (y ahí es obligatorio).</summary>
