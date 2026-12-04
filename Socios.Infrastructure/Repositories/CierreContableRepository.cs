@@ -9,6 +9,7 @@ namespace Socios.Infrastructure.Repositories
     public class CierreContableRepository : ICierreContableRepository
     {
         private const string TipoMensual = "MENSUAL";
+        private const string TipoAnual = "ANUAL";
 
         private readonly SociosDbContext _context;
 
@@ -62,6 +63,21 @@ namespace Socios.Infrastructure.Repositories
                 .Where(c => c.Tipo == TipoMensual)
                 .OrderByDescending(c => c.Anio_Periodo)
                 .ThenByDescending(c => c.Mes_Periodo)
+                .FirstOrDefaultAsync();
+        }
+
+        public async Task<bool> ExisteCierreAnualAsync(int anio)
+        {
+            return await _context.CierresContables
+                .AnyAsync(c => c.Tipo == TipoAnual && c.Anio_Periodo == anio);
+        }
+
+        public async Task<CierreContable?> ObtenerUltimoCierreAnualAsync()
+        {
+            return await _context.CierresContables
+                .AsNoTracking()
+                .Where(c => c.Tipo == TipoAnual)
+                .OrderByDescending(c => c.Anio_Periodo)
                 .FirstOrDefaultAsync();
         }
 

@@ -169,6 +169,13 @@ namespace Socios.Application.UseCases.CajaDiaria
                 // Exclusivo: además de lo de la caja, no se cruza con un cierre de mes en curso.
                 await _cajasDiarias.BloquearCajasAsync();
 
+                // El cierre anual bloquea todos los ajustes de ese año (decisión del usuario
+                // 2026-12-04), igual que el mensual los de su mes.
+                if (fechaAnterior.HasValue && await _cierres.ExisteCierreAnualAsync(fechaAnterior.Value.Year))
+                    throw new ReglaNegocioException(
+                        $"No se puede registrar el ajuste con fecha {fechaAnterior.Value.ToString("dd/MM/yyyy", CulturaAr)}: " +
+                        $"el ejercicio {fechaAnterior.Value.Year} ya está cerrado.");
+
                 if (fechaAnterior.HasValue
                     && await _cierres.ExisteCierreMensualAsync(fechaAnterior.Value.Month, fechaAnterior.Value.Year))
                     throw new ReglaNegocioException(

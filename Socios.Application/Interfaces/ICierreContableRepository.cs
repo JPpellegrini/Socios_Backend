@@ -18,6 +18,12 @@ namespace Socios.Application.Interfaces
         /// <summary>El cierre MENSUAL del período más reciente (por año y mes). Null si no hay ninguno.</summary>
         Task<CierreContable?> ObtenerUltimoCierreMensualAsync();
 
+        /// <summary>True si el año indicado ya tiene un cierre ANUAL.</summary>
+        Task<bool> ExisteCierreAnualAsync(int anio);
+
+        /// <summary>El cierre ANUAL del año más reciente. Null si no hay ninguno.</summary>
+        Task<CierreContable?> ObtenerUltimoCierreAnualAsync();
+
         /// <summary>Marca el cierre para ser insertado. NO guarda: eso lo hace la unidad de trabajo.</summary>
         void Agregar(CierreContable cierre);
     }

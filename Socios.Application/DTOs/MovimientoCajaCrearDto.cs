@@ -46,7 +46,7 @@ namespace Socios.Application.DTOs
         /// Fecha del movimiento (se ignora la hora). SOLO en el AJUSTE DIFERENCIA CAJA y opcional:
         /// sin valor se usa la fecha y hora actuales. Tiene que estar dentro de los últimos 5 días
         /// hábiles contando hoy (lunes a viernes, sin descontar feriados; el viernes 04/12 la más
-        /// antigua es el lunes 30/11) y no puede caer en un mes ya cerrado.
+        /// antigua es el lunes 30/11) y no puede caer en un mes ni en un ejercicio ya cerrados.
         /// </summary>
         public DateTime? Fecha { get; set; }
 
