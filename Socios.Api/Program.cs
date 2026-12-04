@@ -102,6 +102,7 @@ builder.Services.AddSingleton<IInformeMovimientosCajaPdf, InformeMovimientosCaja
 builder.Services.AddSingleton<IInformeTotalesCajaPdf, InformeTotalesCajaPdf>();
 builder.Services.AddSingleton<IInformeDeudasPdf, InformeDeudasPdf>();
 builder.Services.AddSingleton<IInformeCasaVelatoriaPdf, InformeCasaVelatoriaPdf>();
+builder.Services.AddSingleton<IInformeAuditoriaCuotasPdf, InformeAuditoriaCuotasPdf>();
 builder.Services.AddSingleton<IComprobantePagoPdf, ComprobantePagoPdf>();
 builder.Services.AddSingleton<IComprobanteTransferenciaPdf, ComprobanteTransferenciaPdf>();
 builder.Services.AddSingleton<IComprobanteMovimientoPdf, ComprobanteMovimientoPdf>();

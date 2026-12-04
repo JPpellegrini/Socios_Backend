@@ -14,13 +14,16 @@ namespace Socios.Api.Controllers
     {
         private readonly ITipoCuotaRepository _tipoCuotaRepository;
         private readonly IConfiguracionCuotaUseCase _configuracionCuotaUseCase;
+        private readonly IInformeAuditoriaCuotasPdf _informeAuditoriaPdf;
 
         public ConfiguracionCuotasController(
             ITipoCuotaRepository tipoCuotaRepository,
-            IConfiguracionCuotaUseCase configuracionCuotaUseCase)
+            IConfiguracionCuotaUseCase configuracionCuotaUseCase,
+            IInformeAuditoriaCuotasPdf informeAuditoriaPdf)
         {
             _tipoCuotaRepository = tipoCuotaRepository;
             _configuracionCuotaUseCase = configuracionCuotaUseCase;
+            _informeAuditoriaPdf = informeAuditoriaPdf;
         }
 
         /// <summary>
@@ -103,6 +106,23 @@ namespace Socios.Api.Controllers
         }
 
         /// <summary>
+        /// Mismo informe que GET auditoria-importe-cuota, en PDF (A4 vertical), con los filtros
+        /// aplicados y la variación de cada cambio. Se devuelve "inline" para verlo en el navegador.
+        /// </summary>
+        [HttpGet("auditoria-importe-cuota/pdf")]
+        public async Task<IActionResult> AuditoriaImporteCuotaPdfAsync([FromQuery] AuditoriaImporteCuotaFiltroDto filtro)
+        {
+            if (filtro.FechaDesde.HasValue && filtro.FechaHasta.HasValue && filtro.FechaDesde.Value.Date > filtro.FechaHasta.Value.Date)
+                return BadRequest("La fecha desde no puede ser posterior a la fecha hasta.");
+
+            var registros = await _configuracionCuotaUseCase.ListarAuditoriaImporteCuotaAsync(filtro);
+            var pdf = _informeAuditoriaPdf.GenerarImporteCuota(registros, filtro);
+
+            Response.Headers.ContentDisposition = $"inline; filename=\"auditoria-importe-cuotas-{DateTime.Now:yyyyMMdd}.pdf\"";
+            return File(pdf, "application/pdf");
+        }
+
+        /// <summary>
         /// Usuario autenticado (lo asigna BasicAuthenticationHandler en el claim NameIdentifier):
         /// queda registrado en la auditoría de los cambios de tope e importe.
         /// </summary>
@@ -121,6 +141,23 @@ namespace Socios.Api.Controllers
                 return BadRequest("La fecha desde no puede ser posterior a la fecha hasta.");
 
             return Ok(await _configuracionCuotaUseCase.ListarAuditoriaEdadTopeAsync(filtro));
+        }
+
+        /// <summary>
+        /// Mismo informe que GET auditoria-edad-tope, en PDF (A4 vertical), con los filtros
+        /// aplicados y la variación de cada cambio. Se devuelve "inline" para verlo en el navegador.
+        /// </summary>
+        [HttpGet("auditoria-edad-tope/pdf")]
+        public async Task<IActionResult> AuditoriaEdadTopePdfAsync([FromQuery] AuditoriaEdadTopeFiltroDto filtro)
+        {
+            if (filtro.FechaDesde.HasValue && filtro.FechaHasta.HasValue && filtro.FechaDesde.Value.Date > filtro.FechaHasta.Value.Date)
+                return BadRequest("La fecha desde no puede ser posterior a la fecha hasta.");
+
+            var registros = await _configuracionCuotaUseCase.ListarAuditoriaEdadTopeAsync(filtro);
+            var pdf = _informeAuditoriaPdf.GenerarEdadTope(registros, filtro);
+
+            Response.Headers.ContentDisposition = $"inline; filename=\"auditoria-edad-tope-{DateTime.Now:yyyyMMdd}.pdf\"";
+            return File(pdf, "application/pdf");
         }
 
         /// <summary>
