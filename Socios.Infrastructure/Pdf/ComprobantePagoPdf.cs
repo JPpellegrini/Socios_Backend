@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Options;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -19,18 +18,10 @@ namespace Socios.Infrastructure.Pdf
         private static readonly string GrisSuave = Colors.Grey.Lighten3;
         private static readonly string GrisTexto = Colors.Grey.Darken2;
 
-        private readonly ComprobanteOpciones _opciones;
-
         static ComprobantePagoPdf()
         {
             // La licencia de QuestPDF se declara en un solo lugar (ver PdfComun).
             PdfComun.ConfigurarLicencia();
-        }
-
-        public ComprobantePagoPdf(IOptions<ComprobanteOpciones> opciones)
-        {
-            // Lo que no venga en el appsettings toma los datos del Centro.
-            _opciones = opciones.Value.ConValoresPorDefecto();
         }
 
         public byte[] Generar(ComprobantePagoDto comprobante)
@@ -62,10 +53,10 @@ namespace Socios.Infrastructure.Pdf
                     {
                         // En una sola línea: si el nombre no entra, se achica en vez de partirse.
                         inst.Item().Height(7, Unit.Millimetre).ScaleToFit()
-                            .Text(_opciones.Institucion).Bold().FontSize(15);
-                        inst.Item().PaddingTop(1, Unit.Millimetre).Text(_opciones.Domicilio);
-                        inst.Item().Text($"Personería Jurídica N° {_opciones.PersoneriaJuridica}");
-                        inst.Item().Text($"Tel.: {_opciones.Telefono}");
+                            .Text(DatosInstitucion.Institucion).Bold().FontSize(15);
+                        inst.Item().PaddingTop(1, Unit.Millimetre).Text(DatosInstitucion.Domicilio);
+                        inst.Item().Text($"Personería Jurídica N° {DatosInstitucion.PersoneriaJuridica}");
+                        inst.Item().Text($"Tel.: {DatosInstitucion.Telefono}");
                     });
 
                     fila.ConstantItem(68, Unit.Millimetre).Border(1).Padding(3, Unit.Millimetre).Column(caja =>

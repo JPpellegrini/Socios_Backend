@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Options;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -17,15 +16,7 @@ namespace Socios.Infrastructure.Pdf
     /// </summary>
     public class InformeMovimientosEntidadPdf : IInformeMovimientosEntidadPdf
     {
-        private readonly ComprobanteOpciones _opciones;
-
         static InformeMovimientosEntidadPdf() => DeclararLicencia();
-
-        public InformeMovimientosEntidadPdf(IOptions<ComprobanteOpciones> opciones)
-        {
-            // Se reutilizan los datos de la institución que ya se imprimen en los comprobantes.
-            _opciones = opciones.Value.ConValoresPorDefecto();
-        }
 
         public byte[] Generar(MovimientosEntidadInformeDto informe)
         {
@@ -69,7 +60,7 @@ namespace Socios.Infrastructure.Pdf
 
             contenedor.Column(col =>
             {
-                Institucion(col, _opciones);
+                Institucion(col);
 
                 col.Item().PaddingTop(3, Unit.Millimetre).Row(fila =>
                 {

@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Options;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -17,15 +16,7 @@ namespace Socios.Infrastructure.Pdf
     /// </summary>
     public class InformeCasaVelatoriaPdf : IInformeCasaVelatoriaPdf
     {
-        private readonly ComprobanteOpciones _opciones;
-
         static InformeCasaVelatoriaPdf() => DeclararLicencia();
-
-        public InformeCasaVelatoriaPdf(IOptions<ComprobanteOpciones> opciones)
-        {
-            // Se reutilizan los datos de la institución que ya se imprimen en los comprobantes.
-            _opciones = opciones.Value.ConValoresPorDefecto();
-        }
 
         public byte[] Generar(CasaVelatoriaInformeDto informe)
         {
@@ -65,7 +56,7 @@ namespace Socios.Infrastructure.Pdf
         {
             contenedor.Column(col =>
             {
-                Institucion(col, _opciones);
+                Institucion(col);
                 col.Item().PaddingTop(3, Unit.Millimetre).Text("Socios habilitados para el servicio de sepelio").Bold().FontSize(15);
                 col.Item().Text("Listado para la casa velatoria").FontSize(9).FontColor(Colors.Grey.Darken2);
 

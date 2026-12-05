@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Options;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -29,18 +28,10 @@ namespace Socios.Infrastructure.Pdf
             LineaPunteada.Horizontal(198, trazo: 2, espacio: 1.5f),
             LineaPunteada.Vertical(AnchoTalon, trazo: 0.6f, espacio: 0.9f));
 
-        private readonly ComprobanteOpciones _opciones;
-
         static ComprobanteCuotaPdf()
         {
             // La licencia de QuestPDF se declara en un solo lugar (ver PdfComun).
             PdfComun.ConfigurarLicencia();
-        }
-
-        public ComprobanteCuotaPdf(IOptions<ComprobanteOpciones> opciones)
-        {
-            // Lo que no venga en el appsettings toma los datos del Centro.
-            _opciones = opciones.Value.ConValoresPorDefecto();
         }
 
         public byte[] Generar(IReadOnlyList<CuotaComprobanteDto> comprobantes)
@@ -122,7 +113,7 @@ namespace Socios.Infrastructure.Pdf
             var nicho = c.Nicho is null ? "NO NICHO" : $"NICHO: {c.Nicho}";
             var plan = $"Plan: {(string.IsNullOrWhiteSpace(c.Plan) ? "-" : c.Plan)}";
             var vence = $"Vence: {c.FechaVencimiento.ToString("dd/MM/yyyy", PdfComun.CulturaAr)}";
-            var datosInstitucion = $"{_opciones.Domicilio}    Pers. Jurídica {_opciones.PersoneriaJuridica}    Tel.: {_opciones.Telefono}";
+            var datosInstitucion = $"{DatosInstitucion.Domicilio}    Pers. Jurídica {DatosInstitucion.PersoneriaJuridica}    Tel.: {DatosInstitucion.Telefono}";
 
             celda
                 .PaddingVertical(5, Unit.Millimetre).PaddingLeft(4, Unit.Millimetre).PaddingRight(5, Unit.Millimetre)
@@ -133,7 +124,7 @@ namespace Socios.Infrastructure.Pdf
                     // Encabezado de la institución. Los textos que pueden ser largos van en una
                     // altura fija con ScaleToFit: si no entran en una línea, se achican.
                     col.Item().Height(5, Unit.Millimetre).ScaleToFit()
-                        .Text(_opciones.Institucion).Bold().FontSize(10.5f);
+                        .Text(DatosInstitucion.Institucion).Bold().FontSize(10.5f);
                     col.Item().Height(4, Unit.Millimetre).ScaleToFit()
                         .Text(datosInstitucion).FontSize(8);
 
@@ -159,7 +150,7 @@ namespace Socios.Infrastructure.Pdf
                     // (Un elemento vacío que se estire ANTES del pie lo empujaría a la hoja siguiente.)
                     col.Item().ExtendVertical().AlignBottom().Column(pie =>
                     {
-                        foreach (var linea in _opciones.Leyenda)
+                        foreach (var linea in DatosInstitucion.Leyenda)
                             pie.Item().Text(linea).FontSize(7).ClampLines(1);
 
                         pie.Item().PaddingTop(1, Unit.Millimetre).Row(fila =>

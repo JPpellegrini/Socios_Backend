@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Options;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -28,15 +27,7 @@ namespace Socios.Infrastructure.Pdf
             "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"
         };
 
-        private readonly ComprobanteOpciones _opciones;
-
         static InformeTotalesCajaPdf() => DeclararLicencia();
-
-        public InformeTotalesCajaPdf(IOptions<ComprobanteOpciones> opciones)
-        {
-            // Se reutilizan los datos de la institución que ya se imprimen en los comprobantes.
-            _opciones = opciones.Value.ConValoresPorDefecto();
-        }
 
         public byte[] Generar(TotalesCajaInformeDto informe)
         {
@@ -91,7 +82,7 @@ namespace Socios.Infrastructure.Pdf
         {
             contenedor.Column(col =>
             {
-                Institucion(col, _opciones);
+                Institucion(col);
                 col.Item().PaddingTop(3, Unit.Millimetre).Text("Ingresos y egresos totalizados").Bold().FontSize(15);
                 col.Item().PaddingTop(2, Unit.Millimetre).LineHorizontal(0.8f).LineColor(Colors.Black);
             });

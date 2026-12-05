@@ -91,9 +91,7 @@ builder.Services.AddScoped<IMovimientosEntidadRepository, MovimientosEntidadRepo
 builder.Services.AddScoped<ISocioEstadoCuentaRepository, SocioEstadoCuentaRepository>();
 builder.Services.AddScoped<IMovimientosCajaRepository, MovimientosCajaRepository>();
 
-// Comprobantes de cuotas en PDF (QuestPDF). Encabezado/leyenda opcionales en la sección
-// "Comprobante" del appsettings; si no están, se usan los datos del Centro.
-builder.Services.Configure<ComprobanteOpciones>(builder.Configuration.GetSection("Comprobante"));
+// Comprobantes e informes en PDF (QuestPDF). Los datos del Centro están fijos en DatosInstitucion.
 builder.Services.AddSingleton<IComprobanteCuotaPdf, ComprobanteCuotaPdf>();
 builder.Services.AddSingleton<IInformeSociosPdf, InformeSociosPdf>();
 builder.Services.AddSingleton<IInformeMovimientosSociosPdf, InformeMovimientosSociosPdf>();

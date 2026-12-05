@@ -38,10 +38,10 @@ namespace Socios.Infrastructure.Pdf
         }
 
         /// <summary>Nombre y datos de la institución (los mismos de los comprobantes).</summary>
-        public static void Institucion(ColumnDescriptor col, ComprobanteOpciones opciones)
+        public static void Institucion(ColumnDescriptor col)
         {
-            col.Item().Text(opciones.Institucion).Bold().FontSize(12);
-            col.Item().Text($"{opciones.Domicilio}    Pers. Jurídica {opciones.PersoneriaJuridica}    Tel.: {opciones.Telefono}")
+            col.Item().Text(DatosInstitucion.Institucion).Bold().FontSize(12);
+            col.Item().Text($"{DatosInstitucion.Domicilio}    Pers. Jurídica {DatosInstitucion.PersoneriaJuridica}    Tel.: {DatosInstitucion.Telefono}")
                 .FontSize(8).FontColor(Colors.Grey.Darken2);
         }
 

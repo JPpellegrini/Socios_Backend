@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Options;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -24,15 +23,7 @@ namespace Socios.Infrastructure.Pdf
         private const string ColorAltas = "#2a78d6";
         private const string ColorBajas = "#eb6834";
 
-        private readonly ComprobanteOpciones _opciones;
-
         static InformeMovimientosSociosPdf() => DeclararLicencia();
-
-        public InformeMovimientosSociosPdf(IOptions<ComprobanteOpciones> opciones)
-        {
-            // Se reutilizan los datos de la institución que ya se imprimen en los comprobantes.
-            _opciones = opciones.Value.ConValoresPorDefecto();
-        }
 
         public byte[] Generar(SocioMovimientosInformeDto informe)
         {
@@ -61,7 +52,7 @@ namespace Socios.Infrastructure.Pdf
         {
             contenedor.Column(col =>
             {
-                Institucion(col, _opciones);
+                Institucion(col);
 
                 col.Item().PaddingTop(3, Unit.Millimetre).Text("Altas y bajas de socios").Bold().FontSize(15);
 

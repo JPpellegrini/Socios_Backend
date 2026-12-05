@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Options;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -27,15 +26,7 @@ namespace Socios.Infrastructure.Pdf
             "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"
         };
 
-        private readonly ComprobanteOpciones _opciones;
-
         static InformeDeudasPdf() => DeclararLicencia();
-
-        public InformeDeudasPdf(IOptions<ComprobanteOpciones> opciones)
-        {
-            // Se reutilizan los datos de la institución que ya se imprimen en los comprobantes.
-            _opciones = opciones.Value.ConValoresPorDefecto();
-        }
 
         public byte[] Generar(DeudasInformeDto informe)
         {
@@ -88,7 +79,7 @@ namespace Socios.Infrastructure.Pdf
         {
             contenedor.Column(col =>
             {
-                Institucion(col, _opciones);
+                Institucion(col);
 
                 col.Item().PaddingTop(3, Unit.Millimetre).Row(fila =>
                 {
