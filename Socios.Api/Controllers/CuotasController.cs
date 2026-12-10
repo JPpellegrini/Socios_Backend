@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using Socios.Api.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Socios.Application.DTOs;
 using Socios.Application.Interfaces;
@@ -10,7 +11,7 @@ namespace Socios.Api.Controllers
 {
     [ApiController]
     [Route("api/v1/cuotas")]
-    [Authorize]
+    [Authorize(Policy = Politicas.SoloAdministrativo)]
     public class CuotasController : ControllerBase
     {
         private readonly ICuotaRepository _cuotaRepository;
