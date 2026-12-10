@@ -28,9 +28,10 @@ namespace Socios.Infrastructure.Pdf
             _opciones = opciones.Value.ConValoresPorDefecto();
         }
 
-        public byte[] GenerarEdadTope(List<AuditoriaEdadTopeDto> registros, AuditoriaEdadTopeFiltroDto filtro)
+        public byte[] GenerarEdadTope(List<AuditoriaEdadTopeDto> registros, AuditoriaEdadTopeFiltroDto filtro, string? usuario)
         {
-            var filtros = $"Plan: {Filtro(filtro.Plan)}    Período: {Periodo(filtro.FechaDesde, filtro.FechaHasta)}";
+            var filtros = $"Plan: {Filtro(filtro.Plan)}    Usuario: {Filtro(usuario)}    " +
+                          $"Período: {Periodo(filtro.FechaDesde, filtro.FechaHasta)}";
 
             return Generar(
                 "Auditoría de cambios del tope de edad",
@@ -40,9 +41,9 @@ namespace Socios.Infrastructure.Pdf
                 x => TablaEdadTope(x, registros));
         }
 
-        public byte[] GenerarImporteCuota(List<AuditoriaImporteCuotaDto> registros, AuditoriaImporteCuotaFiltroDto filtro)
+        public byte[] GenerarImporteCuota(List<AuditoriaImporteCuotaDto> registros, AuditoriaImporteCuotaFiltroDto filtro, string? usuario)
         {
-            var filtros = $"Concepto: {Filtro(filtro.Concepto)}    Plan: {Filtro(filtro.Plan)}    " +
+            var filtros = $"Concepto: {Filtro(filtro.Concepto)}    Plan: {Filtro(filtro.Plan)}    Usuario: {Filtro(usuario)}    " +
                           $"Período: {Periodo(filtro.FechaDesde, filtro.FechaHasta)}";
 
             return Generar(

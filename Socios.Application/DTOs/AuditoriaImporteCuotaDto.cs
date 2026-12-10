@@ -13,6 +13,10 @@ namespace Socios.Application.DTOs
         [AllowedValues(null, "", "A", "B", "a", "b", ErrorMessage = "El plan debe ser 'A' o 'B'.")]
         public string? Plan { get; set; }
 
+        /// <summary>Usuario que hizo el cambio (del desplegable auditoria/usuarios). Vacío = todos.</summary>
+        [Range(1, int.MaxValue, ErrorMessage = "El usuario indicado no es válido.")]
+        public int? IdUsuario { get; set; }
+
         /// <summary>Desde esta fecha (inclusive).</summary>
         public DateTime? FechaDesde { get; set; }
 
