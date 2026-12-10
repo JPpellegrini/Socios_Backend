@@ -170,7 +170,7 @@ namespace Socios.Api.Controllers
         /// Auditoría de los cambios del tope de edad (rango etario) de los planes de sepelio:
         /// fecha y hora, usuario, plan, valor anterior y valor nuevo, del más reciente al más
         /// antiguo. Filtros opcionales: plan (A / B), usuario (idUsuario) y rango de fechas
-        /// (ambas inclusive). Desde > hasta → 400; usuario inexistente → 404.
+        /// (ambas inclusive). Plan inválido o desde > hasta → 400; usuario inexistente → 404.
         /// Sin registros → 200 con lista vacía.
         /// </summary>
         [HttpGet("auditoria-edad-tope")]

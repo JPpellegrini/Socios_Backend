@@ -6,6 +6,7 @@ namespace Socios.Application.DTOs
     public class AuditoriaEdadTopeFiltroDto
     {
         /// <summary>"A" o "B". Vacío = todos los planes.</summary>
+        [AllowedValues(null, "", "A", "B", "a", "b", ErrorMessage = "El plan debe ser 'A' o 'B'.")]
         public string? Plan { get; set; }
 
         /// <summary>Usuario que hizo el cambio (del desplegable auditoria/usuarios). Vacío = todos.</summary>
