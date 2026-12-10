@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Socios.Application.Interfaces;
+using Socios.Application.Utilidades;
 using Socios.Domain.Entities;
 using Socios.Infrastructure.Context;
 using System.Collections.Generic;
@@ -71,25 +72,31 @@ namespace Socios.Infrastructure.Repositories
                 .Where(c => _context.EntidadTipos.Any(et =>
                     et.Id_Entidad == c.Id_Entidad && et.Id_Tipo == 3 && et.Estado == "ACTIVO"));
 
+            var colaboradores = await query.ToListAsync();
+
             var texto = busqueda?.Trim();
-            if (!string.IsNullOrEmpty(texto))
-            {
-                var patron = $"%{texto}%";
+            if (string.IsNullOrEmpty(texto))
+                return colaboradores;
 
-                // El DNI y el CUIT se guardan solo con dígitos: si el usuario escribe guiones o
-                // puntos ("20-12345678-9"), se comparan únicamente los dígitos.
-                var digitos = new string(texto.Where(char.IsDigit).ToArray());
-                var patronDigitos = digitos.Length > 0 ? $"%{digitos}%" : null;
+            // El texto se compara en memoria, sin distinguir mayúsculas ni tildes ("Garcia" encuentra
+            // "GARCÍA"): la base no ignora tildes sin la extensión unaccent y el padrón de
+            // colaboradores activos es chico.
+            // Cada palabra buscada tiene que aparecer en el nombre, el apellido o la razón social,
+            // en cualquier orden: "Raúl Pérez", "Pérez, Raúl" y "Andrea Molina" (para ANDREA LAURA
+            // MOLINA) encuentran al colaborador. La coma se toma como separador.
+            var palabras = TextoBusqueda.ClaveComparacion(texto.Replace(',', ' '))
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
-                query = query.Where(c =>
-                    (c.Entidad!.Nombre != null && EF.Functions.ILike(c.Entidad.Nombre, patron)) ||
-                    (c.Entidad.Apellido != null && EF.Functions.ILike(c.Entidad.Apellido, patron)) ||
-                    (c.Entidad.RazonSocial != null && EF.Functions.ILike(c.Entidad.RazonSocial, patron)) ||
-                    (patronDigitos != null && c.Entidad.Dni != null && EF.Functions.ILike(c.Entidad.Dni, patronDigitos)) ||
-                    (patronDigitos != null && c.Entidad.CuitCuil != null && EF.Functions.ILike(c.Entidad.CuitCuil, patronDigitos)));
-            }
+            // El DNI y el CUIT se guardan solo con dígitos: si el usuario escribe guiones o
+            // puntos ("20-12345678-9"), se comparan únicamente los dígitos.
+            var digitos = new string(texto.Where(char.IsDigit).ToArray());
 
-            return await query.ToListAsync();
+            return colaboradores.Where(c =>
+                    TextoBusqueda.ContieneTodas(
+                        $"{c.Entidad!.Nombre} {c.Entidad.Apellido} {c.Entidad.RazonSocial}", palabras) ||
+                    (digitos.Length > 0 && c.Entidad.Dni != null && c.Entidad.Dni.Contains(digitos)) ||
+                    (digitos.Length > 0 && c.Entidad.CuitCuil != null && c.Entidad.CuitCuil.Contains(digitos)))
+                .ToList();
         }
 
         public async Task RegistrarBajaAsync(EntidadBaja baja)

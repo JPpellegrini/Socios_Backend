@@ -1,9 +1,9 @@
 using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 using Socios.Application.DTOs;
 using Socios.Application.Exceptions;
 using Socios.Application.Interfaces;
+using Socios.Application.Utilidades;
 using Socios.Domain.Entities;
 
 namespace Socios.Application.UseCases.Prestaciones
@@ -158,14 +158,6 @@ namespace Socios.Application.UseCases.Prestaciones
         };
 
         /// <summary>Nombre sin tildes, en mayúsculas y con espacios normalizados, para comparar.</summary>
-        private static string ClaveComparacion(string texto)
-        {
-            var descompuesto = Regex.Replace(texto.Trim(), @"\s+", " ").ToUpperInvariant().Normalize(NormalizationForm.FormD);
-            var sinTildes = new StringBuilder(descompuesto.Length);
-            foreach (var c in descompuesto)
-                if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
-                    sinTildes.Append(c);
-            return sinTildes.ToString().Normalize(NormalizationForm.FormC);
-        }
+        private static string ClaveComparacion(string texto) => TextoBusqueda.ClaveComparacion(texto);
     }
 }
