@@ -121,7 +121,7 @@ namespace Socios.Infrastructure.Repositories
                 .ToListAsync();
         }
 
-        public async Task<List<SocioHabilitadoSepelioDto>> ObtenerHabilitadosSepelioAsync(DateTime hoy, int maximoMeses,
+        public async Task<List<SocioHabilitadoSepelioDto>> ObtenerHabilitadosSepelioAsync(DateTime hoy, int maximoCuotasSepelioAdeudadas,
             int minimoCuotasSepelioPagadas)
         {
             var hoyFecha = hoy.Date;
@@ -137,15 +137,15 @@ namespace Socios.Infrastructure.Repositories
                     .FirstOrDefault()
                 let tieneSepelio = s.Sepelio != null && s.Sepelio.ToUpper() == "SI"
                 let tieneNicho = _context.Nichos.Any(n => n.Id_Entidad == e.Id_Entidad)
-                // Meses adeudados: períodos distintos con alguna cuota vencida e impaga. Regla de
-                // vencimiento del cobro (MontoCuotaACobrar.EstaVencida): VENCIDA guardada, o
+                // Cuotas de SEPELIO adeudadas: vencidas e impagas (las cuotas de socio no cuentan).
+                // Regla de vencimiento del cobro (MontoCuotaACobrar.EstaVencida): VENCIDA guardada, o
                 // PENDIENTE con el vencimiento anterior a hoy. Si cambia la regla, cambiarla acá también.
-                let mesesAdeudados = _context.Cuotas
-                    .Where(c => c.Id_Entidad == e.Id_Entidad
-                        && (c.Estado == "VENCIDA" || (c.Estado == "PENDIENTE" && c.FechaVencimiento < hoyFecha)))
-                    .Select(c => c.Anio_Periodo * 100 + c.Mes_Periodo)
-                    .Distinct()
-                    .Count()
+                let cuotasSepelioAdeudadas = (
+                    from c in _context.Cuotas
+                    join tc in _context.TiposCuotas on c.Id_TipoCuota equals tc.Id_TipoCuota
+                    where c.Id_Entidad == e.Id_Entidad && tc.Concepto == "SEPELIO"
+                          && (c.Estado == "VENCIDA" || (c.Estado == "PENDIENTE" && c.FechaVencimiento < hoyFecha))
+                    select c.Id_Deuda).Count()
                 // Cuotas de SEPELIO pagadas (cualquier tipo de cuota cuyo concepto sea SEPELIO).
                 let cuotasSepelioPagadas = (
                     from c in _context.Cuotas
@@ -154,11 +154,11 @@ namespace Socios.Infrastructure.Repositories
                     select c.Id_Deuda).Count()
                 // Condiciones de la casa velatoria: socio activo, con sepelio (el nicho solo da acceso
                 // si además tiene sepelio), con el mínimo de cuotas de sepelio pagadas y sin superar
-                // el máximo de meses adeudados.
+                // el máximo de cuotas de sepelio adeudadas.
                 where estado == "ACTIVO"
                       && tieneSepelio
                       && cuotasSepelioPagadas >= minimoCuotasSepelioPagadas
-                      && mesesAdeudados <= maximoMeses
+                      && cuotasSepelioAdeudadas <= maximoCuotasSepelioAdeudadas
                 orderby e.Apellido, e.Nombre
                 select new SocioHabilitadoSepelioDto
                 {
@@ -171,7 +171,7 @@ namespace Socios.Infrastructure.Repositories
                     Plan = s.Plan,
                     Sepelio = tieneSepelio,
                     Nicho = tieneNicho,
-                    MesesAdeudados = mesesAdeudados,
+                    CuotasSepelioAdeudadas = cuotasSepelioAdeudadas,
                     CuotasSepelioPagadas = cuotasSepelioPagadas
                 };
 

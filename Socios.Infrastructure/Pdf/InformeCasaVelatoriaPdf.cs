@@ -51,8 +51,8 @@ namespace Socios.Infrastructure.Pdf
 
                             col.Item().PaddingTop(4, Unit.Millimetre).Text(
                                     $"Listado válido a la fecha de emisión ({Fecha(informe.FechaEmision)}). La situación de cada " +
-                                    "socio puede cambiar después: un socio que hoy figura puede superar el límite de meses " +
-                                    "adeudados más adelante y dejar de estar habilitado.")
+                                    "socio puede cambiar después: un socio que hoy figura puede superar el límite de cuotas " +
+                                    "de sepelio adeudadas más adelante y dejar de estar habilitado.")
                                 .FontSize(8).Italic().FontColor(Colors.Grey.Darken2);
                         });
                     });
@@ -88,7 +88,7 @@ namespace Socios.Infrastructure.Pdf
                 col.Item().PaddingTop(2, Unit.Millimetre).Text(
                         $"Socios activos con sepelio (el nicho solo no da acceso al servicio), con al menos " +
                         $"{informe.MinimoCuotasSepelio} cuotas de sepelio pagadas y que, a la fecha de emisión, no " +
-                        $"adeudan más de {informe.MaximoMeses} meses de cuotas vencidas.")
+                        $"adeudan más de {informe.MaximoCuotasSepelio} cuotas de sepelio vencidas.")
                     .FontSize(8.5f).FontColor(Colors.Grey.Darken2);
 
                 col.Item().PaddingTop(2, Unit.Millimetre).LineHorizontal(0.8f).LineColor(Colors.Black);
@@ -107,7 +107,7 @@ namespace Socios.Infrastructure.Pdf
                     c.RelativeColumn(11); // DNI
                     c.RelativeColumn(6);  // Edad
                     c.RelativeColumn(11); // Cuotas sepelio pagadas
-                    c.RelativeColumn(11); // Meses adeudados
+                    c.RelativeColumn(11); // Cuotas sepelio adeudadas
                     c.RelativeColumn(6);  // Plan
                     c.RelativeColumn(7);  // Nicho
                 });
@@ -119,7 +119,7 @@ namespace Socios.Infrastructure.Pdf
                     CeldaTitulo(h.Cell()).Text("DNI");
                     CeldaTitulo(h.Cell()).AlignCenter().Text("Edad");
                     CeldaTitulo(h.Cell()).AlignCenter().Text("Cuotas sepelio pagadas");
-                    CeldaTitulo(h.Cell()).AlignCenter().Text("Meses adeudados");
+                    CeldaTitulo(h.Cell()).AlignCenter().Text("Cuotas sepelio adeudadas");
                     CeldaTitulo(h.Cell()).AlignCenter().Text("Plan");
                     CeldaTitulo(h.Cell()).AlignCenter().Text("Nicho");
                 });
@@ -131,7 +131,7 @@ namespace Socios.Infrastructure.Pdf
                     Celda(tabla.Cell(), i).Text(Valor(s.Dni));
                     Celda(tabla.Cell(), i).AlignCenter().Text(s.Edad?.ToString() ?? SinDato);
                     Celda(tabla.Cell(), i).AlignCenter().Text(s.CuotasSepelioPagadas.ToString());
-                    Celda(tabla.Cell(), i).AlignCenter().Text(s.MesesAdeudados.ToString());
+                    Celda(tabla.Cell(), i).AlignCenter().Text(s.CuotasSepelioAdeudadas.ToString());
                     Celda(tabla.Cell(), i).AlignCenter().Text(Valor(s.Plan));
                     Celda(tabla.Cell(), i).AlignCenter().Text(s.Nicho ? "SI" : "NO");
                 }

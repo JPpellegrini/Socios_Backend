@@ -256,7 +256,7 @@ namespace Socios.Api.Controllers
         /// <summary>
         /// Listado para la casa velatoria: socios ACTIVOS con sepelio (el nicho solo no alcanza), con
         /// al menos 6 cuotas de sepelio pagadas y que, a la fecha de emisión (hoy), no adeudan más de
-        /// 3 meses de cuotas vencidas (regla de vencimiento del cobro). Sin filtros: las condiciones
+        /// 3 cuotas de sepelio vencidas (regla de vencimiento del cobro; las de socio no cuentan). Sin filtros: las condiciones
         /// son fijas. Sin socios → 200 con la lista vacía.
         /// </summary>
         [HttpGet("casa-velatoria")]
@@ -281,7 +281,7 @@ namespace Socios.Api.Controllers
         {
             var hoy = DateTime.Today;
             var socios = await _socioEstadoCuentaRepository.ObtenerHabilitadosSepelioAsync(hoy,
-                CasaVelatoriaInformeDto.MaximoMesesAdeudados, CasaVelatoriaInformeDto.MinimoCuotasSepelioPagadas);
+                CasaVelatoriaInformeDto.MaximoCuotasSepelioAdeudadas, CasaVelatoriaInformeDto.MinimoCuotasSepelioPagadas);
             return CasaVelatoriaInformeDto.Armar(socios, hoy);
         }
 
