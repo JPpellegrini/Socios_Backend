@@ -17,17 +17,20 @@ namespace Socios.Api.Controllers
         private readonly ICuentaRepository _cuentaRepository;
         private readonly ICajaRepository _cajaRepository;
         private readonly IMovimientoCajaUseCase _movimientoCajaUseCase;
+        private readonly IMetodoPagoRepository _metodoPagoRepository;
 
         public CajaController(
             ICajaDiariaUseCase cajaDiariaUseCase,
             ICuentaRepository cuentaRepository,
             ICajaRepository cajaRepository,
-            IMovimientoCajaUseCase movimientoCajaUseCase)
+            IMovimientoCajaUseCase movimientoCajaUseCase,
+            IMetodoPagoRepository metodoPagoRepository)
         {
             _cajaDiariaUseCase = cajaDiariaUseCase;
             _cuentaRepository = cuentaRepository;
             _cajaRepository = cajaRepository;
             _movimientoCajaUseCase = movimientoCajaUseCase;
+            _metodoPagoRepository = metodoPagoRepository;
         }
 
         /// <summary>
@@ -178,6 +181,16 @@ namespace Socios.Api.Controllers
             var cuentas = await _cajaDiariaUseCase.ListarCuentasActivasAsync();
 
             return Ok(cuentas);
+        }
+
+        /// <summary>
+        /// Métodos de pago (id, nombre) para los desplegables del cobro de cuotas y de los
+        /// movimientos de caja. Solo consulta: en esta etapa no hay ABMC de métodos de pago.
+        /// </summary>
+        [HttpGet("metodos-pago")]
+        public async Task<IActionResult> ListarMetodosPagoAsync()
+        {
+            return Ok(await _metodoPagoRepository.ListarAsync());
         }
 
         /// <summary>
