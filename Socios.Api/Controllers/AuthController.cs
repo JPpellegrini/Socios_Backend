@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Socios.Api.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Socios.Application.Interfaces;
 using System.Security.Claims;
@@ -7,7 +8,7 @@ namespace Socios.Api.Controllers
 {
     [ApiController]
     [Route("api/v1/me")]
-    [Authorize]
+    [Authorize(Policy = Politicas.Autenticado)]
     public class AuthController : ControllerBase
     {
         private readonly IUsuarioRepository _usuarioRepository;

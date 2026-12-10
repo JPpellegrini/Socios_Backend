@@ -6,8 +6,12 @@
 - **Staging URL (dev):** `http://cjr-staging.runasp.net`
 - **Autenticación:** Basic Auth en **todos** los endpoints. Se manda el header
   `Authorization: Basic <base64("usuario:contraseña")>`.
-  - Usuarios de prueba (seed): `CJR` — contraseña `1234`.
+  - Usuarios de prueba (seed), contraseña `1234`: `ADRIANA` (rol ADMINISTRATIVO) y `CJR` (rol CONSULTOR).
 - Si falta el header o las credenciales son inválidas → **401 Unauthorized**.
+- **Acceso por rol:**
+  - **ADMINISTRATIVO:** todos los endpoints.
+  - **CONSULTOR:** solo `/api/v1/reportes/*` (informes) y `/api/v1/me`.
+  - Si el rol no tiene permiso → **403 Forbidden** con `{ "mensaje": "Su usuario no tiene permiso para acceder a esta sección." }`.
 
 ---
 
@@ -22,7 +26,7 @@ Devuelve los datos del usuario logueado. No recibe body.
   "usuarioNombre": "CJR", 
   "estado": "Activo", 
   "id_Rol": 1, 
-  "rolNombre": "Secretaria" 
+  "rolNombre": "ADMINISTRATIVO" 
 }
 ```
 

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using Socios.Api.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Socios.Application.DTOs;
 using Socios.Application.Interfaces;
@@ -9,7 +10,7 @@ namespace Socios.Api.Controllers
 {
     [ApiController]
     [Route("api/v1/caja")]
-    [Authorize]
+    [Authorize(Policy = Politicas.SoloAdministrativo)]
     public class CajaController : ControllerBase
     {
         private readonly ICajaDiariaUseCase _cajaDiariaUseCase;

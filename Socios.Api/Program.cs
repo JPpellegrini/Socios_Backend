@@ -142,7 +142,9 @@ builder.Services.AddAuthentication("BasicAuthentication")
 
 #endregion
 
-builder.Services.AddAuthorization();
+// Autorización por rol: CONSULTOR solo accede a la sección de informes (ver Politicas).
+builder.Services.AddAuthorization(Politicas.Configurar);
+builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationMiddlewareResultHandler, RespuestaAutorizacionHandler>();
 
 var app = builder.Build();
 

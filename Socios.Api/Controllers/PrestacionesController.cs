@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Socios.Api.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Socios.Application.DTOs;
 using Socios.Application.UseCases.Prestaciones;
@@ -7,7 +8,7 @@ namespace Socios.Api.Controllers
 {
     [ApiController]
     [Route("api/v1/prestaciones")]
-    [Authorize]
+    [Authorize(Policy = Politicas.SoloAdministrativo)]
     public class PrestacionesController : ControllerBase
     {
         private readonly IPrestacionUseCase _prestaciones;
