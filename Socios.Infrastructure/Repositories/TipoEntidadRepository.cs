@@ -16,7 +16,8 @@ namespace Socios.Infrastructure.Repositories
         public async Task<int?> ObtenerIdPorNombreAsync(string nombre)
         {
             return await _context.TiposEntidad
-                .Where(t => t.NombreTipoEntidad == nombre)
+                // Sin distinguir mayúsculas: los nombres se guardan en mayúsculas ("SOCIO").
+                .Where(t => t.NombreTipoEntidad.ToUpper() == nombre.ToUpper())
                 .Select(t => (int?)t.Id_Tipo)
                 .FirstOrDefaultAsync();
         }
