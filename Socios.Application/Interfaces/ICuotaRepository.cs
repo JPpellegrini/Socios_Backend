@@ -55,5 +55,13 @@ namespace Socios.Application.Interfaces
         /// dentro de una transacción (IUnitOfWork.EjecutarEnTransaccionAsync). Null si no existe.
         /// </summary>
         Task<Cuota?> ObtenerParaPagoAsync(int idDeuda);
+
+        /// <summary>
+        /// Cuota adeudada (PENDIENTE o VENCIDA) del concepto indicado de la entidad en el mismo
+        /// período, con su tipo de cuota cargado y trackeada. La usa el cobro para cobrar juntas la
+        /// cuota de socio y la de sepelio de un mes. Con 'bloquear' la fila queda bloqueada (FOR
+        /// UPDATE) hasta el final de la transacción en curso. Null si no hay.
+        /// </summary>
+        Task<Cuota?> ObtenerAdeudadaDelPeriodoAsync(int idEntidad, int mes, int anio, string concepto, bool bloquear);
     }
 }

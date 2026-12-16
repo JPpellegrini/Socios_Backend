@@ -223,6 +223,43 @@ namespace Socios.Infrastructure.Repositories
             return cuotas.FirstOrDefault();
         }
 
+        public async Task<Cuota?> ObtenerAdeudadaDelPeriodoAsync(int idEntidad, int mes, int anio, string concepto, bool bloquear)
+        {
+            Cuota? cuota;
+            if (bloquear)
+            {
+                // Igual que el cobro: SQL sin componer para que el FOR UPDATE llegue tal cual.
+                var cuotas = await _context.Cuotas
+                    .FromSqlInterpolated($@"SELECT c.* FROM cuotas c
+                        JOIN tipo_cuotas tc ON tc.""Id_TipoCuota"" = c.""Id_TipoCuota""
+                        WHERE c.""Id_Entidad"" = {idEntidad} AND c.""Mes_Periodo"" = {mes}
+                          AND c.""Anio_Periodo"" = {anio} AND tc.""Concepto"" = {concepto}
+                          AND c.""Estado"" IN ('PENDIENTE', 'VENCIDA')
+                        ORDER BY c.""Id_Deuda""
+                        FOR UPDATE OF c")
+                    .ToListAsync();
+                cuota = cuotas.FirstOrDefault();
+            }
+            else
+            {
+                cuota = await (
+                    from c in _context.Cuotas
+                    join tc in _context.TiposCuotas on c.Id_TipoCuota equals tc.Id_TipoCuota
+                    where c.Id_Entidad == idEntidad && c.Mes_Periodo == mes && c.Anio_Periodo == anio
+                        && tc.Concepto == concepto
+                        && (c.Estado == "PENDIENTE" || c.Estado == "VENCIDA")
+                    orderby c.Id_Deuda
+                    select c
+                ).FirstOrDefaultAsync();
+            }
+
+            // Trackeada: EF completa la navegación TipoCuota al cargar su tipo.
+            if (cuota is not null)
+                await _context.TiposCuotas.Where(t => t.Id_TipoCuota == cuota.Id_TipoCuota).LoadAsync();
+
+            return cuota;
+        }
+
         public async Task<List<Cuota>> ObtenerLoteNichoAsync(int idEntidad, DateTime fechaHoraGeneracion)
         {
             // Trackeado: el caso de uso pasa todas estas cuotas a ANULADA en una transacción.

@@ -24,5 +24,14 @@ namespace Socios.Application.DTOs
 
         /// <summary>True si la cuota está vencida y se cobra al valor actual de configuración.</summary>
         public bool ActualizadaAValorVigente { get; set; }
+
+        /// <summary>
+        /// La otra cuota del mismo mes (socio ↔ sepelio) que está impaga y se cobra junto con esta:
+        /// la cuota de socio y la de sepelio de un mes no se pueden pagar por separado. Null si no hay.
+        /// </summary>
+        public CuotaImporteACobrarDto? CuotaConjunta { get; set; }
+
+        /// <summary>Total que se cobra: esta cuota más la conjunta, si hay.</summary>
+        public decimal TotalACobrar { get; set; }
     }
 }
