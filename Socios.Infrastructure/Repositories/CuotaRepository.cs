@@ -260,6 +260,43 @@ namespace Socios.Infrastructure.Repositories
             return cuota;
         }
 
+        public async Task<List<Cuota>> ObtenerAdeudadasSocioSepelioAsync(int idEntidad, bool bloquear)
+        {
+            List<Cuota> cuotas;
+            if (bloquear)
+            {
+                // Igual que el cobro: SQL sin componer para que el FOR UPDATE llegue tal cual.
+                cuotas = await _context.Cuotas
+                    .FromSqlInterpolated($@"SELECT c.* FROM cuotas c
+                        JOIN tipo_cuotas tc ON tc.""Id_TipoCuota"" = c.""Id_TipoCuota""
+                        WHERE c.""Id_Entidad"" = {idEntidad}
+                          AND c.""Estado"" IN ('PENDIENTE', 'VENCIDA')
+                          AND tc.""Concepto"" IN ('SOCIO', 'SEPELIO')
+                        FOR UPDATE OF c")
+                    .ToListAsync();
+            }
+            else
+            {
+                cuotas = await (
+                    from c in _context.Cuotas
+                    join tc in _context.TiposCuotas on c.Id_TipoCuota equals tc.Id_TipoCuota
+                    where c.Id_Entidad == idEntidad
+                        && (c.Estado == "PENDIENTE" || c.Estado == "VENCIDA")
+                        && (tc.Concepto == "SOCIO" || tc.Concepto == "SEPELIO")
+                    select c
+                ).ToListAsync();
+            }
+
+            // Carga los tipos de cuota: al estar trackeadas, EF completa la navegación TipoCuota.
+            var idsTipo = cuotas.Select(c => c.Id_TipoCuota).Distinct().ToList();
+            await _context.TiposCuotas.Where(t => idsTipo.Contains(t.Id_TipoCuota)).LoadAsync();
+
+            return cuotas
+                .OrderBy(c => c.Anio_Periodo).ThenBy(c => c.Mes_Periodo)
+                .ThenBy(c => c.TipoCuota!.Concepto == "SOCIO" ? 0 : 1)
+                .ToList();
+        }
+
         public async Task<List<Cuota>> ObtenerLoteNichoAsync(int idEntidad, DateTime fechaHoraGeneracion)
         {
             // Trackeado: el caso de uso pasa todas estas cuotas a ANULADA en una transacción.

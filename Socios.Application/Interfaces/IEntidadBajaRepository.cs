@@ -12,5 +12,8 @@ namespace Socios.Application.Interfaces
         Task UpdateAsync(EntidadBaja entidadBaja);
         Task DeleteAsync(int idBaja);
         void Agregar(EntidadBaja entidadBaja);
+
+        /// <summary>Última baja registrada para la fila de tipo indicada (la más reciente). Null si no tiene.</summary>
+        Task<EntidadBaja?> ObtenerUltimaAsync(int idEntidadTipo);
     }
 }

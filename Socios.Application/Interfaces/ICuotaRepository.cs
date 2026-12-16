@@ -63,5 +63,14 @@ namespace Socios.Application.Interfaces
         /// UPDATE) hasta el final de la transacción en curso. Null si no hay.
         /// </summary>
         Task<Cuota?> ObtenerAdeudadaDelPeriodoAsync(int idEntidad, int mes, int anio, string concepto, bool bloquear);
+
+        /// <summary>
+        /// Cuotas adeudadas (PENDIENTE o VENCIDA) de los conceptos SOCIO y SEPELIO de la entidad,
+        /// con su tipo de cuota cargado y trackeadas (el reingreso las cobra o las anula). Las de
+        /// NICHO no se incluyen: su financiación sigue su propio curso. Con 'bloquear' las filas
+        /// quedan bloqueadas (FOR UPDATE) hasta el final de la transacción en curso, que tiene que
+        /// existir (IUnitOfWork.EjecutarEnTransaccionAsync). Ordenadas por período y concepto.
+        /// </summary>
+        Task<List<Cuota>> ObtenerAdeudadasSocioSepelioAsync(int idEntidad, bool bloquear);
     }
 }

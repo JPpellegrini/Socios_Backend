@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Socios.Application.DTOs;
 using Socios.Application.Interfaces;
+using Socios.Domain.Entities;
 using Socios.Infrastructure.Context;
 
 namespace Socios.Infrastructure.Repositories
@@ -147,11 +148,18 @@ namespace Socios.Infrastructure.Repositories
                     where c.Id_Entidad == e.Id_Entidad && (tc.Concepto == "SOCIO" || tc.Concepto == "SEPELIO")
                           && (c.Estado == "VENCIDA" || (c.Estado == "PENDIENTE" && c.FechaVencimiento < hoyFecha))
                     select c.Anio_Periodo * 100 + c.Mes_Periodo).Distinct().Count()
+                // Si reingresó como socio NUEVO (6 meses o más después de una baja por morosidad),
+                // la carencia reinicia: solo cuentan las cuotas desde el período del reingreso.
+                let inicioCarencia = _context.SocioReingresos
+                    .Where(r => r.Id_Entidad == e.Id_Entidad && r.Modalidad == SocioReingreso.ModalidadNuevo)
+                    .Select(r => (int?)(r.Fecha_Reingreso.Year * 100 + r.Fecha_Reingreso.Month))
+                    .FirstOrDefault()
                 // Cuotas de SEPELIO pagadas (cualquier tipo de cuota cuyo concepto sea SEPELIO).
                 let cuotasSepelioPagadas = (
                     from c in _context.Cuotas
                     join tc in _context.TiposCuotas on c.Id_TipoCuota equals tc.Id_TipoCuota
                     where c.Id_Entidad == e.Id_Entidad && c.Estado == "PAGADO" && tc.Concepto == "SEPELIO"
+                          && (inicioCarencia == null || c.Anio_Periodo * 100 + c.Mes_Periodo >= inicioCarencia)
                     select c.Id_Deuda).Count()
                 // Condiciones de la casa velatoria: socio activo, con sepelio (el nicho solo da acceso
                 // si además tiene sepelio), con el mínimo de cuotas de sepelio pagadas y sin superar

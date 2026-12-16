@@ -53,5 +53,14 @@ namespace Socios.Infrastructure.Repositories
         {
             _context.EntidadBajas.Add(entidadBaja);
         }
+
+        public async Task<EntidadBaja?> ObtenerUltimaAsync(int idEntidadTipo)
+        {
+            return await _context.EntidadBajas.AsNoTracking()
+                .Where(b => b.Id_EntidadTipo == idEntidadTipo)
+                .OrderByDescending(b => b.Fecha_Baja)
+                .ThenByDescending(b => b.Id_Baja)
+                .FirstOrDefaultAsync();
+        }
     }
 }

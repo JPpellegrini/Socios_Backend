@@ -1674,6 +1674,43 @@ namespace Socios.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Socios.Domain.Entities.SocioReingreso", b =>
+                {
+                    b.Property<int>("Id_Reingreso")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id_Reingreso"));
+
+                    b.Property<DateTime>("Fecha_Reingreso")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Id_Baja")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Id_Entidad")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Id_Usuario")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Modalidad")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id_Reingreso");
+
+                    b.HasIndex("Id_Baja");
+
+                    b.HasIndex("Id_Entidad")
+                        .IsUnique();
+
+                    b.HasIndex("Id_Usuario");
+
+                    b.ToTable("socio_reingresos", (string)null);
+                });
+
             modelBuilder.Entity("Socios.Domain.Entities.TipoCuota", b =>
                 {
                     b.Property<int>("Id_TipoCuota")
@@ -2186,6 +2223,33 @@ namespace Socios.Infrastructure.Migrations
                     b.Navigation("Entidad");
 
                     b.Navigation("ObraSocial");
+                });
+
+            modelBuilder.Entity("Socios.Domain.Entities.SocioReingreso", b =>
+                {
+                    b.HasOne("Socios.Domain.Entities.EntidadBaja", "Baja")
+                        .WithMany()
+                        .HasForeignKey("Id_Baja")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Socios.Domain.Entities.Entidad", "Entidad")
+                        .WithMany()
+                        .HasForeignKey("Id_Entidad")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Socios.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("Id_Usuario")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Baja");
+
+                    b.Navigation("Entidad");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("Socios.Domain.Entities.TipoPlan", b =>

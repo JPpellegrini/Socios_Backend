@@ -106,6 +106,55 @@ namespace Socios.Infrastructure.Repositories
             return await _context.Socios.AnyAsync(s => s.Id_Entidad == idEntidad && s.Sepelio == "SI");
         }
 
+        public async Task<List<SocioMorosoDto>> ListarMorososAsync(DateTime hoy, int minimoMeses)
+        {
+            var hoyFecha = hoy.Date;
+
+            // Períodos (año*100+mes) adeudados por entidad. Regla de vencimiento del cobro
+            // (MontoCuotaACobrar.EstaVencida): VENCIDA guardada, o PENDIENTE con el vencimiento
+            // anterior a hoy. Si cambia la regla, cambiarla acá también.
+            var periodos = await (
+                from c in _context.Cuotas
+                join tc in _context.TiposCuotas on c.Id_TipoCuota equals tc.Id_TipoCuota
+                where (tc.Concepto == "SOCIO" || tc.Concepto == "SEPELIO")
+                    && (c.Estado == "VENCIDA" || (c.Estado == "PENDIENTE" && c.FechaVencimiento < hoyFecha))
+                select new { c.Id_Entidad, Periodo = c.Anio_Periodo * 100 + c.Mes_Periodo }
+            ).Distinct().AsNoTracking().ToListAsync();
+
+            var morosos = periodos
+                .GroupBy(p => p.Id_Entidad)
+                .Where(g => g.Count() >= minimoMeses)
+                .ToDictionary(g => g.Key, g => (Meses: g.Count(), Desde: g.Min(p => p.Periodo)));
+            if (morosos.Count == 0)
+                return new List<SocioMorosoDto>();
+
+            var ids = morosos.Keys.ToList();
+
+            // Solo socios ACTIVOS (el estado vive en EntidadTipo, fila tipo Socio).
+            var socios = await (
+                from s in _context.Socios
+                join e in _context.Entidades on s.Id_Entidad equals e.Id_Entidad
+                join et in _context.EntidadTipos on e.Id_Entidad equals et.Id_Entidad
+                where et.Id_Tipo == 1 && et.Estado == "ACTIVO" && ids.Contains(e.Id_Entidad)
+                select new { s.Id_Socio, e.Id_Entidad, e.Apellido, e.Nombre, e.Dni }
+            ).AsNoTracking().ToListAsync();
+
+            return socios
+                .Select(s => new SocioMorosoDto
+                {
+                    IdSocio = s.Id_Socio,
+                    IdEntidad = s.Id_Entidad,
+                    Apellido = s.Apellido,
+                    Nombre = s.Nombre,
+                    Dni = s.Dni,
+                    MesesAdeudados = morosos[s.Id_Entidad].Meses,
+                    MesDesde = morosos[s.Id_Entidad].Desde % 100,
+                    AnioDesde = morosos[s.Id_Entidad].Desde / 100
+                })
+                .OrderBy(s => s.Apellido).ThenBy(s => s.Nombre)
+                .ToList();
+        }
+
         public async Task<List<SocioCuotaDto>> ObtenerActivosParaCuotasAsync()
         {
             // El estado ACTIVO vive en EntidadTipo (fila tipo Socio, Id_Tipo = 1).
