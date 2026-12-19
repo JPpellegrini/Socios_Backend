@@ -18,5 +18,11 @@ namespace Socios.Application.DTOs
 
         /// <summary>Socios a los que no se les pudo generar el sepelio, con el motivo.</summary>
         public List<SocioInconsistenciaDto> Inconsistencias { get; set; } = new();
+
+        /// <summary>
+        /// Socios dados de baja automáticamente por morosidad antes de generar: adeudaban 6 meses
+        /// o más (anteriores al actual) y no se les generaron cuotas.
+        /// </summary>
+        public List<SocioMorosoDto> SociosDadosDeBaja { get; set; } = new();
     }
 }

@@ -79,7 +79,7 @@ namespace Socios.Infrastructure.Pdf
                 col.Item().PaddingTop(2, Unit.Millimetre).Text(
                         $"Socios activos con sepelio (el nicho solo no da acceso al servicio), con al menos " +
                         $"{informe.MinimoCuotasSepelio} cuotas de sepelio pagadas y que, a la fecha de emisión, no " +
-                        $"adeudan más de {informe.MaximoMeses} meses de cuotas vencidas.")
+                        $"adeudan más de {informe.MaximoMeses} meses de cuotas de socio o sepelio vencidas.")
                     .FontSize(8.5f).FontColor(Colors.Grey.Darken2);
 
                 col.Item().PaddingTop(2, Unit.Millimetre).LineHorizontal(0.8f).LineColor(Colors.Black);

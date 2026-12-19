@@ -48,5 +48,12 @@ namespace Socios.Application.Interfaces
         /// por socio, ordenadas por fecha del movimiento que muestra cada fila.
         /// </summary>
         Task<List<SocioMovimientoDto>> ObtenerMovimientosAsync(DateTime desde, DateTime hasta, bool incluirAltas, bool incluirBajas);
+
+        /// <summary>
+        /// Socios ACTIVOS que adeudan 'minimoMeses' meses o más: meses ANTERIORES al mes de 'hoy'
+        /// con alguna cuota de SOCIO o de SEPELIO impaga (PENDIENTE o VENCIDA), sin importar su
+        /// fecha de vencimiento. Las de nicho no cuentan. Ordenados por apellido y nombre.
+        /// </summary>
+        Task<List<SocioMorosoDto>> ListarMorososAsync(DateTime hoy, int minimoMeses);
     }
 }

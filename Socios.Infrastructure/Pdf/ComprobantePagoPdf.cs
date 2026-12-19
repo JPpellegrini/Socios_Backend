@@ -79,7 +79,6 @@ namespace Socios.Infrastructure.Pdf
             var nombre = PdfComun.NombreCompleto(c.Apellido, c.Nombre);
             var importe = PdfComun.Importe(c.Monto);
             var importeEnLetras = NumeroEnLetras.Importe(c.Monto).ToUpper(PdfComun.CulturaAr);
-            var periodo = $"{Capitalizar(PdfComun.CulturaAr.DateTimeFormat.GetMonthName(c.Mes))} {c.Anio}";
 
             contenedor.Column(col =>
             {
@@ -122,9 +121,13 @@ namespace Socios.Infrastructure.Pdf
                         encabezado.Cell().Element(CeldaEncabezado).AlignRight().Text("Importe").Bold();
                     });
 
-                    tabla.Cell().Element(Celda).Text(DescripcionConcepto(c.Concepto));
-                    tabla.Cell().Element(Celda).Text(periodo);
-                    tabla.Cell().Element(Celda).AlignRight().Text(importe);
+                    // Una fila por cuota cobrada en la operación (socio y sepelio del mes van juntas).
+                    foreach (var item in c.Items)
+                    {
+                        tabla.Cell().Element(Celda).Text(DescripcionConcepto(item.Concepto));
+                        tabla.Cell().Element(Celda).Text(Periodo(item.Mes, item.Anio));
+                        tabla.Cell().Element(Celda).AlignRight().Text(PdfComun.Importe(item.Monto));
+                    }
 
                     tabla.Cell().ColumnSpan(2).Element(CeldaTotal).AlignRight().Text("TOTAL").Bold();
                     tabla.Cell().Element(CeldaTotal).AlignRight().Text(importe).Bold().FontSize(12);
@@ -178,6 +181,10 @@ namespace Socios.Infrastructure.Pdf
 
         private static IContainer CeldaTotal(IContainer contenedor) =>
             contenedor.Padding(2, Unit.Millimetre);
+
+        /// <summary>"Diciembre 2026".</summary>
+        private static string Periodo(int mes, int anio) =>
+            $"{Capitalizar(PdfComun.CulturaAr.DateTimeFormat.GetMonthName(mes))} {anio}";
 
         /// <summary>Nombre legible del concepto para el detalle del comprobante.</summary>
         private static string DescripcionConcepto(string concepto) => concepto switch

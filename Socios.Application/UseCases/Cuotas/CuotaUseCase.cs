@@ -1,6 +1,7 @@
 using Socios.Application.DTOs;
 using Socios.Application.Exceptions;
 using Socios.Application.Interfaces;
+using Socios.Application.UseCases.Socios;
 using Socios.Domain.Entities;
 
 namespace Socios.Application.UseCases.Cuotas
@@ -17,6 +18,7 @@ namespace Socios.Application.UseCases.Cuotas
         private readonly ITipoPlanRepository _tiposPlan;
         private readonly ICuotaRepository _cuotas;
         private readonly INichoRepository _nichos;
+        private readonly IEntidadBajaRepository _bajas;
         private readonly IComprobanteCuotaPdf _comprobantePdf;
         private readonly IUnitOfWork _unitOfWork;
 
@@ -35,6 +37,8 @@ namespace Socios.Application.UseCases.Cuotas
         // Estado y tipo del socio en EntidadTipo (donde vive el ACTIVO/INACTIVO).
         private const int IdTipoSocio = 1;
         private const string EstadoActivo = "ACTIVO";
+        private const string EstadoInactivo = "INACTIVO";
+        private const string MotivoBajaMorosidad = "MORA";
 
         public CuotaUseCase(
             ISocioRepository socios,
@@ -43,6 +47,7 @@ namespace Socios.Application.UseCases.Cuotas
             ITipoPlanRepository tiposPlan,
             ICuotaRepository cuotas,
             INichoRepository nichos,
+            IEntidadBajaRepository bajas,
             IComprobanteCuotaPdf comprobantePdf,
             IUnitOfWork unitOfWork)
         {
@@ -52,6 +57,7 @@ namespace Socios.Application.UseCases.Cuotas
             _tiposPlan = tiposPlan;
             _cuotas = cuotas;
             _nichos = nichos;
+            _bajas = bajas;
             _comprobantePdf = comprobantePdf;
             _unitOfWork = unitOfWork;
         }
@@ -161,6 +167,11 @@ namespace Socios.Application.UseCases.Cuotas
         ///     solo se genera la societaria.
         ///   - No se generan duplicados: si el socio ya tiene una cuota vigente del mismo
         ///     concepto para ese mes, se omite.
+        ///   - Baja automática por morosidad: antes de generar, el socio activo que adeuda
+        ///     <see cref="SocioUseCase.MesesMorosidadParaBaja"/> meses o más (meses anteriores al
+        ///     actual con cuotas de socio o sepelio impagas) pasa a INACTIVO con una baja por MORA
+        ///     de hoy y no se le generan cuotas. Ejemplo: quien no pagó de enero a junio es dado de
+        ///     baja al generar en julio. Desde esa baja corre el plazo del reingreso.
         /// Un socio con un error de carga (sepelio sin plan, sin nacimiento o con un plan sin
         /// configuración) no recibe NINGUNA cuota (ni la societaria) y se lo informa en el
         /// resultado; el proceso sigue con los demás socios. El error se informa siempre,
@@ -186,9 +197,24 @@ namespace Socios.Application.UseCases.Cuotas
 
             var socios = await _socios.ObtenerActivosParaCuotasAsync();
 
-            var resultado = new CuotaGeneracionMasivaResultadoDto { SociosProcesados = socios.Count };
+            // Baja automática por morosidad, antes de generar: a esos socios no se les generan cuotas.
+            var morosos = await _socios.ListarMorososAsync(hoy, SocioUseCase.MesesMorosidadParaBaja);
+            foreach (var moroso in morosos)
+                await DarDeBajaPorMorosidadAsync(moroso.IdEntidad, hoy);
+            var dadosDeBaja = morosos.Select(m => m.IdEntidad).ToHashSet();
+            socios = socios.Where(s => !dadosDeBaja.Contains(s.IdEntidad)).ToList();
+
+            var resultado = new CuotaGeneracionMasivaResultadoDto
+            {
+                SociosProcesados = socios.Count,
+                SociosDadosDeBaja = morosos
+            };
             if (socios.Count == 0)
+            {
+                if (morosos.Count > 0)
+                    await _unitOfWork.GuardarCambiosAsync();
                 return resultado;
+            }
 
             // Planes de sepelio: solo hacen falta si el mes es hacia adelante.
             IReadOnlyCollection<TipoPlan> planesSepelio = esHaciaAdelante
@@ -249,11 +275,29 @@ namespace Socios.Application.UseCases.Cuotas
                 }
             }
 
-            // Si no se generó ninguna cuota (todo ya existía), no hay cambios que confirmar.
-            if (resultado.CuotasGeneradas > 0)
+            // Si no se generó ninguna cuota ni hubo bajas, no hay cambios que confirmar.
+            if (resultado.CuotasGeneradas > 0 || morosos.Count > 0)
                 await _unitOfWork.GuardarCambiosAsync();
 
             return resultado;
+        }
+
+        /// <summary>
+        /// Pasa al socio a INACTIVO y registra la baja por MORA con fecha 'hoy' (igual que la baja
+        /// manual de SocioUseCase.BajaAsync). Solo marca los cambios: los confirma quien llama.
+        /// </summary>
+        private async Task DarDeBajaPorMorosidadAsync(int idEntidad, DateTime hoy)
+        {
+            var entidadTipo = await _entidadesTipo.ObtenerPorEntidadYTipoAsync(idEntidad, IdTipoSocio)
+                ?? throw new InvalidOperationException($"La entidad {idEntidad} no tiene un registro de tipo 'Socio'.");
+
+            entidadTipo.Estado = EstadoInactivo;
+            _bajas.Agregar(new EntidadBaja
+            {
+                Id_EntidadTipo = entidadTipo.Id_EntidadTipo,
+                Fecha_Baja = hoy,
+                Motivo = MotivoBajaMorosidad
+            });
         }
 
         /// <summary>
@@ -432,47 +476,11 @@ namespace Socios.Application.UseCases.Cuotas
             resultado.CuotasGeneradas++;
         }
 
-        /// <summary>
-        /// Resuelve el tipo de cuota de sepelio que le corresponde a un socio, según su plan
-        /// y su edad actual: tramo "hasta el tope" si edad &lt;= tope, "más de" si la supera.
-        /// Es una función pura (no consulta la base): recibe todos los planes de sepelio ya
-        /// cargados, así sirve igual para un socio que para miles. Si el dato del socio no
-        /// alcanza para decidir, devuelve null y el motivo; quien llama decide si corta
-        /// (individual) o lo informa y sigue (masiva).
-        /// </summary>
+        /// <summary>Tipo de cuota de sepelio según plan y edad (regla en <see cref="TramoSepelio.Resolver"/>).</summary>
         private static TipoCuota? ResolverTramoSepelio(
             string? planSocio, DateTime? nacimiento, IReadOnlyCollection<TipoPlan> planesSepelio,
-            DateTime hoy, out string? motivo)
-        {
-            var plan = planSocio?.Trim().ToUpperInvariant();
-            if (string.IsNullOrWhiteSpace(plan))
-            {
-                motivo = "Tiene sepelio pero no tiene un plan asignado.";
-                return null;
-            }
-
-            if (nacimiento is null)
-            {
-                motivo = "Tiene sepelio pero no tiene fecha de nacimiento.";
-                return null;
-            }
-
-            // El tramo "hasta" lleva el tope de edad; el tramo "más de" lo tiene en null.
-            var delPlan = planesSepelio.Where(p => p.Tipo_Plan == plan).ToList();
-            var tramoHasta = delPlan.FirstOrDefault(p => p.EdadTope.HasValue);
-            var tramoMasDe = delPlan.FirstOrDefault(p => !p.EdadTope.HasValue);
-            if (tramoHasta is null || tramoMasDe is null)
-            {
-                motivo = $"El plan '{plan}' no tiene la configuración de sepelio completa (tramos hasta/más de).";
-                return null;
-            }
-
-            var edad = CalcularEdad(nacimiento.Value, hoy);
-
-            // "hasta el tope" incluye la edad igual al tope; recién por encima pasa a "más de".
-            motivo = null;
-            return TramoSepelio.CorrespondeHasta(edad, tramoHasta.EdadTope!.Value) ? tramoHasta.TipoCuota : tramoMasDe.TipoCuota;
-        }
+            DateTime hoy, out string? motivo) =>
+            TramoSepelio.Resolver(planSocio, nacimiento, planesSepelio, hoy, out motivo);
 
         /// <summary>Arma una cuota nueva en estado PENDIENTE, sin movimiento asociado.</summary>
         private static Cuota NuevaCuota(

@@ -37,6 +37,7 @@ namespace Socios.Infrastructure.Context
         public DbSet<Proveedor> Proveedores { get; set; }
         public DbSet<AuditoriaEdadTope> AuditoriasEdadTope { get; set; }
         public DbSet<AuditoriaImporteCuota> AuditoriasImporteCuota { get; set; }
+        public DbSet<SocioReingreso> SocioReingresos { get; set; }
 
         /// <summary>
         /// Convención global: todos los DateTime se mapean a 'timestamp without time zone'
@@ -78,6 +79,7 @@ namespace Socios.Infrastructure.Context
             modelBuilder.ApplyConfiguration(new ProveedorConfiguration());
             modelBuilder.ApplyConfiguration(new AuditoriaEdadTopeConfiguration());
             modelBuilder.ApplyConfiguration(new AuditoriaImporteCuotaConfiguration());
+            modelBuilder.ApplyConfiguration(new SocioReingresoConfiguration());
 
             modelBuilder.Entity<Entidad>()
                 .HasMany(e => e.Contactos)

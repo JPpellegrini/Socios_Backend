@@ -59,6 +59,11 @@ namespace Socios.Api.Authentication
                 if (!BCrypt.Net.BCrypt.Verify(password, usuario.Password))
                     return AuthenticateResult.Fail("Usuario o contraseña incorrectos.");
 
+                // Un usuario dado de baja no puede ingresar al sistema. Se verifica después de la
+                // contraseña para no revelar a terceros si un usuario existe o está inactivo.
+                if (!"ACTIVO".Equals(usuario.Estado?.Trim(), StringComparison.OrdinalIgnoreCase))
+                    return AuthenticateResult.Fail("El usuario está inactivo.");
+
                 // Si llegamos aquí: credenciales válidas. Crea claims para el usuario
                 var claims = new[]
                 {

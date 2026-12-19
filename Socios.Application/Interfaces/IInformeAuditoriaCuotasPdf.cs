@@ -8,8 +8,10 @@ namespace Socios.Application.Interfaces
     /// </summary>
     public interface IInformeAuditoriaCuotasPdf
     {
-        byte[] GenerarEdadTope(List<AuditoriaEdadTopeDto> registros, AuditoriaEdadTopeFiltroDto filtro);
+        /// <param name="usuario">Nombre del usuario filtrado, para mostrarlo en los filtros; null = todos.</param>
+        byte[] GenerarEdadTope(List<AuditoriaEdadTopeDto> registros, AuditoriaEdadTopeFiltroDto filtro, string? usuario);
 
-        byte[] GenerarImporteCuota(List<AuditoriaImporteCuotaDto> registros, AuditoriaImporteCuotaFiltroDto filtro);
+        /// <param name="usuario">Nombre del usuario filtrado, para mostrarlo en los filtros; null = todos.</param>
+        byte[] GenerarImporteCuota(List<AuditoriaImporteCuotaDto> registros, AuditoriaImporteCuotaFiltroDto filtro, string? usuario);
     }
 }

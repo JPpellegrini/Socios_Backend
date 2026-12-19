@@ -35,6 +35,11 @@ namespace Socios.Infrastructure.Repositories
                 var plan = filtro.Plan.Trim().ToUpperInvariant();
                 query = query.Where(x => x.tp.Tipo_Plan == plan);
             }
+            if (filtro.IdUsuario.HasValue)
+            {
+                var idUsuario = filtro.IdUsuario.Value;
+                query = query.Where(x => x.a.Id_Usuario == idUsuario);
+            }
             if (filtro.FechaDesde.HasValue)
             {
                 var desde = filtro.FechaDesde.Value.Date;

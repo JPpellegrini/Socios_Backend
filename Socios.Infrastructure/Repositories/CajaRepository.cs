@@ -293,7 +293,7 @@ namespace Socios.Infrastructure.Repositories
         {
             // El movimiento corresponde al cobro de una cuota si alguna cuota lo referencia.
             // De ahí salen la cuota (concepto, período) y el socio; de la caja diaria, quién cobró.
-            return await (
+            var comprobante = await (
                 from m in _context.Caja
                 join q in _context.Cuotas on m.Id_Movimiento equals q.Id_Movimiento
                 join tc in _context.TiposCuotas on q.Id_TipoCuota equals tc.Id_TipoCuota
@@ -328,6 +328,40 @@ namespace Socios.Infrastructure.Repositories
                     NroCaja = cd.Nro_Caja
                 }
             ).AsNoTracking().FirstOrDefaultAsync();
+
+            if (comprobante is null)
+                return null;
+
+            // Cuotas cobradas en la misma operación: los cobros de una operación (socio y sepelio
+            // del mismo mes) se registran en la misma caja, para el mismo socio y con la misma
+            // fecha y hora.
+            var movimiento = await _context.Caja.AsNoTracking()
+                .Where(m => m.Id_Movimiento == idMovimiento)
+                .Select(m => new { m.Id_CajaDiaria, m.Id_Entidad, m.FechaHoraMov })
+                .FirstAsync();
+
+            comprobante.Items = await (
+                from m in _context.Caja
+                join q in _context.Cuotas on m.Id_Movimiento equals q.Id_Movimiento
+                join tc in _context.TiposCuotas on q.Id_TipoCuota equals tc.Id_TipoCuota
+                where m.Id_CajaDiaria == movimiento.Id_CajaDiaria
+                    && m.Id_Entidad == movimiento.Id_Entidad
+                    && m.FechaHoraMov == movimiento.FechaHoraMov
+                    && m.Tipo_Movimiento == "INGRESO"
+                orderby q.Anio_Periodo, q.Mes_Periodo, tc.Concepto == "SOCIO" ? 0 : 1
+                select new ComprobantePagoItemDto
+                {
+                    IdMovimiento = m.Id_Movimiento,
+                    IdCuota = q.Id_Deuda,
+                    Concepto = tc.Concepto,
+                    Mes = q.Mes_Periodo,
+                    Anio = q.Anio_Periodo,
+                    Monto = m.Monto
+                }
+            ).AsNoTracking().ToListAsync();
+
+            comprobante.Monto = comprobante.Items.Sum(i => i.Monto);
+            return comprobante;
         }
     }
 }

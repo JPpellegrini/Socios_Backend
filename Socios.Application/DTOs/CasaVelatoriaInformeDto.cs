@@ -14,7 +14,7 @@ namespace Socios.Application.DTOs
         public string? Plan { get; set; }
         public bool Sepelio { get; set; }
         public bool Nicho { get; set; }
-        /// <summary>Meses con al menos una cuota vencida e impaga a la fecha de emisión.</summary>
+        /// <summary>Meses con alguna cuota de socio o de sepelio vencida e impaga a la fecha de emisión.</summary>
         public int MesesAdeudados { get; set; }
         /// <summary>Cuotas de SEPELIO pagadas hasta la fecha de emisión.</summary>
         public int CuotasSepelioPagadas { get; set; }
@@ -23,7 +23,7 @@ namespace Socios.Application.DTOs
     /// <summary>
     /// Listado para la casa velatoria: socios ACTIVOS con sepelio (el nicho solo no alcanza), con al
     /// menos <see cref="MinimoCuotasSepelioPagadas"/> cuotas de sepelio pagadas y que, a la fecha de
-    /// emisión, no adeudan más de <see cref="MaximoMesesAdeudados"/> meses. Es una foto de ese día:
+    /// emisión, no adeudan más de <see cref="MaximoMesesAdeudados"/> meses de cuotas de socio o sepelio. Es una foto de ese día:
     /// después de la emisión la situación de un socio puede cambiar.
     /// </summary>
     public class CasaVelatoriaInformeDto

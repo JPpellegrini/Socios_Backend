@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Socios.Application.DTOs;
 using Socios.Application.Interfaces;
 using Socios.Domain.Entities;
 using Socios.Infrastructure.Context;
@@ -26,6 +27,19 @@ namespace Socios.Infrastructure.Repositories
             return await _context.MetodoPago
                 .AsNoTracking()
                 .FirstOrDefaultAsync(m => m.NombreMetodoPago == nombre);
+        }
+
+        public async Task<List<MetodoPagoListadoDto>> ListarAsync()
+        {
+            return await _context.MetodoPago
+                .AsNoTracking()
+                .OrderBy(m => m.Id_MetodoPago)
+                .Select(m => new MetodoPagoListadoDto
+                {
+                    IdMetodoPago = m.Id_MetodoPago,
+                    Nombre = m.NombreMetodoPago
+                })
+                .ToListAsync();
         }
     }
 }

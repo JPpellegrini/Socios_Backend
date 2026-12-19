@@ -35,8 +35,8 @@ namespace Socios.Application.Interfaces
         /// <summary>
         /// Socios habilitados para el servicio de sepelio a la fecha 'hoy': ACTIVOS, con sepelio
         /// (el nicho solo no alcanza), con al menos 'minimoCuotasSepelioPagadas' cuotas de SEPELIO
-        /// pagadas y que adeudan como máximo 'maximoMeses' meses (meses con al menos una cuota
-        /// vencida e impaga, de cualquier tipo, con la regla de vencimiento del cobro).
+        /// pagadas y que adeudan como máximo 'maximoMeses' meses (meses con alguna cuota de SOCIO o
+        /// de SEPELIO vencida e impaga, con la regla de vencimiento del cobro; las de nicho no cuentan).
         /// Ordenados por apellido y nombre. 'Edad' sin calcular.
         /// </summary>
         Task<List<SocioHabilitadoSepelioDto>> ObtenerHabilitadosSepelioAsync(DateTime hoy, int maximoMeses,

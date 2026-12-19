@@ -25,6 +25,8 @@ namespace Socios.Application.UseCases.Pagos
         private const string EstadoVencida = "VENCIDA";
         private const string EstadoPagado = "PAGADO";
         private const string TipoIngreso = "INGRESO";
+        private const string ConceptoSocio = "SOCIO";
+        private const string ConceptoSepelio = "SEPELIO";
 
         private static readonly string[] Meses =
             { "ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC" };
@@ -60,23 +62,16 @@ namespace Socios.Application.UseCases.Pagos
                 ?? throw new InvalidOperationException("La cuota no tiene tipo de cuota asociado.");
 
             ValidarQueSeaPagable(cuota);
-            var montoACobrar = CalcularMontoACobrar(cuota, tipoCuota);
 
-            return new CuotaImporteACobrarDto
-            {
-                IdCuota = cuota.Id_Deuda,
-                // Igual que la grilla: una pendiente con la fecha de vencimiento pasada se muestra
-                // como VENCIDA (en la base sigue PENDIENTE).
-                Estado = EstaVencida(cuota) ? EstadoVencida : cuota.Estado,
-                Concepto = tipoCuota.Concepto,
-                Mes = cuota.Mes_Periodo,
-                Anio = cuota.Anio_Periodo,
-                FechaVencimiento = cuota.FechaVencimiento,
-                Vencida = EstaVencida(cuota),
-                MontoOriginal = cuota.Monto,
-                MontoACobrar = montoACobrar,
-                ActualizadaAValorVigente = montoACobrar != cuota.Monto
-            };
+            var dto = ArmarImporte(cuota, tipoCuota);
+
+            // Socio y sepelio de un mes se cobran juntas: se informa la otra y el total.
+            var conjunta = await ObtenerCuotaConjuntaAsync(cuota, tipoCuota, bloquear: false);
+            if (conjunta is not null)
+                dto.CuotaConjunta = ArmarImporte(conjunta, conjunta.TipoCuota!);
+
+            dto.TotalACobrar = dto.MontoACobrar + (dto.CuotaConjunta?.MontoACobrar ?? 0);
+            return dto;
         }
 
         /// <summary>
@@ -87,13 +82,16 @@ namespace Socios.Application.UseCases.Pagos
         ///     transferencia): la cuenta es obligatoria, tiene que estar ACTIVA y no puede ser
         ///     la de EFECTIVO.
         ///   - Solo se cobran cuotas PENDIENTES (no PAGADAS ni ANULADAS).
+        ///   - La cuota de socio y la de sepelio de un mismo mes no se pagan por separado: si el
+        ///     mes tiene la otra impaga, se cobran las dos en la misma operación.
         ///   - Monto: al día → su monto; vencida (pendiente con la fecha de vencimiento ya pasada)
         ///     → el valor actual de configuración (salvo nicho, que se cobra por su monto
         ///     financiado). El monto de la cuota se actualiza al valor cobrado, para que la cuota
         ///     y la caja digan lo mismo.
-        ///   - Se registra un INGRESO en caja con el detalle "CUOTA {concepto}" y la cuota pasa a
-        ///     PAGADO vinculada a ese movimiento.
-        /// Todo en una sola transacción, con la fila de la cuota bloqueada: si dos personas
+        ///   - Por cada cuota se registra un INGRESO en caja con el detalle "CUOTA {concepto}" y
+        ///     la cuota pasa a PAGADO vinculada a ese movimiento. Los movimientos de una misma
+        ///     operación comparten fecha y hora: así el comprobante los detalla juntos.
+        /// Todo en una sola transacción, con las filas de las cuotas bloqueadas: si dos personas
         /// cobran la misma cuota a la vez (o hay doble clic), solo pasa el primero.
         /// </summary>
         public async Task<CuotaPagoResultadoDto> PagarAsync(CuotaPagarDto dto, int idUsuario)
@@ -122,41 +120,30 @@ namespace Socios.Application.UseCases.Pagos
 
                 var tipoCuota = await _tiposCuota.ObtenerPorIdAsync(cuota.Id_TipoCuota)
                     ?? throw new InvalidOperationException("La cuota no tiene tipo de cuota asociado.");
-                var monto = CalcularMontoACobrar(cuota, tipoCuota);
 
-                // Cada concepto tiene su detalle de movimiento: "CUOTA SOCIO", "CUOTA SEPELIO", "CUOTA NICHO".
-                var nombreDetalle = $"CUOTA {tipoCuota.Concepto}";
-                var detalle = await _detallesMovimiento.ObtenerPorNombreAsync(nombreDetalle)
-                    ?? throw new ReglaNegocioException($"No está configurado el detalle de movimiento '{nombreDetalle}'.");
+                // Regla de negocio: socio y sepelio del mismo mes se cobran juntas (también bloqueada).
+                var conjunta = await ObtenerCuotaConjuntaAsync(cuota, tipoCuota, bloquear: true);
 
-                var movimiento = new Caja
-                {
-                    Id_CajaDiaria = cajaAbierta.Id_CajaDiaria,
-                    FechaHoraMov = DateTime.Now,
-                    Tipo_Movimiento = TipoIngreso,
-                    Id_Entidad = cuota.Id_Entidad,
-                    Monto = monto,
-                    Id_MetodoPago = metodoPago.Id_MetodoPago,
-                    Id_Cuenta = cuenta.Id_Cuenta,
-                    Id_Detmov = detalle.Id_Detmov,
-                    Observacion = $"PAGO CUOTA {tipoCuota.Concepto} {Meses[cuota.Mes_Periodo - 1]} {cuota.Anio_Periodo}"
-                };
-                _caja.Agregar(movimiento);
-
-                // La cuota queda pagada y vinculada al movimiento (EF completa el Id al insertar).
-                cuota.Caja = movimiento;
-                cuota.Estado = EstadoPagado;
-                cuota.Monto = monto;
+                var ahora = DateTime.Now;
+                var resultado = new CuotaPagoResultadoDto();
+                var movimiento = await RegistrarCobroAsync(cuota, tipoCuota, cajaAbierta, metodoPago, cuenta, ahora, resultado);
+                var movimientos = new List<Caja> { movimiento };
+                if (conjunta is not null)
+                    movimientos.Add(await RegistrarCobroAsync(conjunta, conjunta.TipoCuota!, cajaAbierta, metodoPago, cuenta, ahora, resultado));
 
                 await _unitOfWork.GuardarCambiosAsync();
 
-                return new CuotaPagoResultadoDto
-                {
-                    Mensaje = "La cuota fue cobrada correctamente.",
-                    IdMovimiento = movimiento.Id_Movimiento,
-                    IdCuota = cuota.Id_Deuda,
-                    MontoCobrado = monto
-                };
+                // Los Id de los movimientos se completan al guardar.
+                foreach (var (cobrada, mov) in resultado.Cuotas.Zip(movimientos))
+                    cobrada.IdMovimiento = mov.Id_Movimiento;
+
+                resultado.Mensaje = conjunta is null
+                    ? "La cuota fue cobrada correctamente."
+                    : $"Se cobraron juntas la cuota de socio y la de sepelio de {Meses[cuota.Mes_Periodo - 1]} {cuota.Anio_Periodo}.";
+                resultado.IdMovimiento = movimiento.Id_Movimiento;
+                resultado.IdCuota = cuota.Id_Deuda;
+                resultado.MontoCobrado = resultado.Cuotas.Sum(c => c.Monto);
+                return resultado;
             });
         }
 
@@ -166,6 +153,92 @@ namespace Socios.Application.UseCases.Pagos
                 ?? throw new RecursoNoEncontradoException("No se encontró el pago de cuota indicado.");
 
             return _comprobantePdf.Generar(comprobante);
+        }
+
+        /// <summary>
+        /// Registra el INGRESO en caja de una cuota y la deja PAGADA, vinculada al movimiento y con
+        /// el monto cobrado (al día: su monto; vencida: el importe vigente, salvo NICHO).
+        /// </summary>
+        private async Task<Caja> RegistrarCobroAsync(Cuota cuota, TipoCuota tipoCuota, EstadoCajaDiaria cajaAbierta,
+            MetodoPago metodoPago, Cuenta cuenta, DateTime fechaHora, CuotaPagoResultadoDto resultado)
+        {
+            var monto = CalcularMontoACobrar(cuota, tipoCuota);
+
+            // Cada concepto tiene su detalle de movimiento: "CUOTA SOCIO", "CUOTA SEPELIO", "CUOTA NICHO".
+            var nombreDetalle = $"CUOTA {tipoCuota.Concepto}";
+            var detalle = await _detallesMovimiento.ObtenerPorNombreAsync(nombreDetalle)
+                ?? throw new ReglaNegocioException($"No está configurado el detalle de movimiento '{nombreDetalle}'.");
+
+            var movimiento = new Caja
+            {
+                Id_CajaDiaria = cajaAbierta.Id_CajaDiaria,
+                FechaHoraMov = fechaHora,
+                Tipo_Movimiento = TipoIngreso,
+                Id_Entidad = cuota.Id_Entidad,
+                Monto = monto,
+                Id_MetodoPago = metodoPago.Id_MetodoPago,
+                Id_Cuenta = cuenta.Id_Cuenta,
+                Id_Detmov = detalle.Id_Detmov,
+                Observacion = $"PAGO CUOTA {tipoCuota.Concepto} {Meses[cuota.Mes_Periodo - 1]} {cuota.Anio_Periodo}"
+            };
+            _caja.Agregar(movimiento);
+
+            // La cuota queda pagada y vinculada al movimiento (EF completa el Id al insertar).
+            cuota.Caja = movimiento;
+            cuota.Estado = EstadoPagado;
+            cuota.Monto = monto;
+
+            resultado.Cuotas.Add(new CuotaCobradaDto
+            {
+                IdCuota = cuota.Id_Deuda,
+                Concepto = tipoCuota.Concepto,
+                Mes = cuota.Mes_Periodo,
+                Anio = cuota.Anio_Periodo,
+                Monto = monto
+            });
+
+            return movimiento;
+        }
+
+        /// <summary>
+        /// La otra cuota del mismo mes que se cobra junto con esta: para una de SOCIO, la de SEPELIO
+        /// impaga del mismo período, y viceversa. Para otros conceptos (NICHO), ninguna.
+        /// </summary>
+        private Task<Cuota?> ObtenerCuotaConjuntaAsync(Cuota cuota, TipoCuota tipoCuota, bool bloquear)
+        {
+            var otroConcepto = tipoCuota.Concepto switch
+            {
+                ConceptoSocio => ConceptoSepelio,
+                ConceptoSepelio => ConceptoSocio,
+                _ => null
+            };
+
+            return otroConcepto is null
+                ? Task.FromResult<Cuota?>(null)
+                : _cuotas.ObtenerAdeudadaDelPeriodoAsync(cuota.Id_Entidad, cuota.Mes_Periodo, cuota.Anio_Periodo,
+                    otroConcepto, bloquear);
+        }
+
+        /// <summary>Importe a cobrar de una cuota, para mostrar antes de confirmar el cobro.</summary>
+        private static CuotaImporteACobrarDto ArmarImporte(Cuota cuota, TipoCuota tipoCuota)
+        {
+            var montoACobrar = CalcularMontoACobrar(cuota, tipoCuota);
+            return new CuotaImporteACobrarDto
+            {
+                IdCuota = cuota.Id_Deuda,
+                // Igual que la grilla: una pendiente con la fecha de vencimiento pasada se muestra
+                // como VENCIDA (en la base sigue PENDIENTE).
+                Estado = EstaVencida(cuota) ? EstadoVencida : cuota.Estado,
+                Concepto = tipoCuota.Concepto,
+                Mes = cuota.Mes_Periodo,
+                Anio = cuota.Anio_Periodo,
+                FechaVencimiento = cuota.FechaVencimiento,
+                Vencida = EstaVencida(cuota),
+                MontoOriginal = cuota.Monto,
+                MontoACobrar = montoACobrar,
+                ActualizadaAValorVigente = montoACobrar != cuota.Monto,
+                TotalACobrar = montoACobrar
+            };
         }
 
         /// <summary>Solo se cobran cuotas adeudadas: PENDIENTE o VENCIDA.</summary>

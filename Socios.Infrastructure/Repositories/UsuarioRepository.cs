@@ -43,6 +43,34 @@ namespace Socios.Infrastructure.Repositories
             return await query.ToListAsync();
         }
 
+        public async Task<List<UsuarioOpcionDto>> ListarParaAuditoriaCuotasAsync(string rolNombre)
+        {
+            // Además del rol, se incluye a quien figure en alguna de las dos auditorías: así un usuario
+            // que hizo cambios y después cambió de rol sigue pudiendo elegirse en el filtro.
+            return await (
+                from u in _context.Usuarios.AsNoTracking()
+                join r in _context.Roles on u.Id_Rol equals r.Id_Rol
+                where r.RolNombre == rolNombre
+                   || _context.AuditoriasEdadTope.Any(a => a.Id_Usuario == u.Id_Usuario)
+                   || _context.AuditoriasImporteCuota.Any(a => a.Id_Usuario == u.Id_Usuario)
+                orderby u.UsuarioNombre
+                select new UsuarioOpcionDto
+                {
+                    IdUsuario = u.Id_Usuario,
+                    Usuario = u.UsuarioNombre,
+                    Estado = u.Estado
+                })
+                .ToListAsync();
+        }
+
+        public async Task<string?> ObtenerNombreAsync(int idUsuario)
+        {
+            return await _context.Usuarios.AsNoTracking()
+                .Where(u => u.Id_Usuario == idUsuario)
+                .Select(u => u.UsuarioNombre)
+                .FirstOrDefaultAsync();
+        }
+
         public async Task<Usuario>CrearUsuarioAsync(UsuarioCrearDto dto)
         {
             // 1. Hashear la contraseña

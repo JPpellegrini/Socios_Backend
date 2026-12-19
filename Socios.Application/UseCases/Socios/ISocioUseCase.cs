@@ -23,5 +23,8 @@ namespace Socios.Application.UseCases.Socios
 
         /// <summary>Modifica los datos editables de un socio (domicilio, datos de socio y contactos).</summary>
         Task ModificarAsync(SocioModificarDto dto);
+
+        /// <summary>Socios que hoy cumplen la condición de baja por morosidad (no modifica nada).</summary>
+        Task<SociosMorososDto> ListarMorososAsync();
     }
 }

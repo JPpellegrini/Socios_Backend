@@ -4,15 +4,15 @@ using Socios.Application.UseCases.Cuotas;
 namespace Socios.Application.UseCases.Socios
 {
     /// <summary>
-    /// Regla de adhesión al servicio de sepelio: una persona con más de
-    /// <see cref="EdadMaxima"/> años no puede adherirse. Se aplica cuando el socio se da de alta
+    /// Regla de adhesión al servicio de sepelio: a partir de los <see cref="EdadLimite"/> años
+    /// cumplidos una persona ya no puede adherirse. Se aplica cuando el socio se da de alta
     /// con sepelio y cuando un socio que no lo tenía lo solicita. Quien ya tiene sepelio lo
     /// conserva aunque supere esa edad.
     /// </summary>
     public static class AdhesionSepelio
     {
-        /// <summary>Edad máxima para adherirse: con 70 años todavía puede; con 71 o más, no.</summary>
-        public const int EdadMaxima = 70;
+        /// <summary>Edad límite para adherirse: con 69 años todavía puede; con 70 cumplidos o más, no.</summary>
+        public const int EdadLimite = 70;
 
         public const string SepelioSi = "SI";
 
@@ -32,9 +32,9 @@ namespace Socios.Application.UseCases.Socios
                     "No se puede adherir al sepelio: la persona no tiene fecha de nacimiento cargada para verificar su edad.");
 
             var edad = TramoSepelio.CalcularEdad(nacimiento.Value, hoy);
-            if (edad > EdadMaxima)
+            if (edad >= EdadLimite)
                 throw new ReglaNegocioException(
-                    $"No se puede adherir al sepelio: la persona tiene {edad} años y la edad máxima para adherirse es {EdadMaxima}.");
+                    $"No se puede adherir al sepelio: la persona tiene {edad} años y a partir de los {EdadLimite} años ya no puede adherirse.");
         }
     }
 }
