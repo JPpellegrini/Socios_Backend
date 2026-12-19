@@ -94,25 +94,15 @@ namespace Socios.Api.Controllers
         }
 
         /// <summary>
-        /// Vista previa del proceso de baja por morosidad: socios ACTIVOS que hoy adeudan 6 meses o
-        /// más (meses con cuotas de socio o sepelio vencidas e impagas), con el período adeudado más
-        /// antiguo. No modifica nada. Sin socios → 200 con la lista vacía.
+        /// Consulta de morosidad: socios ACTIVOS que hoy adeudan 6 meses o más (meses anteriores al
+        /// actual con cuotas de socio o sepelio impagas), con el período adeudado más antiguo. Son
+        /// los que la próxima generación masiva de cuotas dará de baja si no regularizan. No
+        /// modifica nada. Sin socios → 200 con la lista vacía.
         /// </summary>
         [HttpGet("morosidad")]
         public async Task<IActionResult> ListarMorososAsync()
         {
             return Ok(await _socioUseCase.ListarMorososAsync());
-        }
-
-        /// <summary>
-        /// Ejecuta el proceso de baja por morosidad (botón de la pantalla): a los socios de la vista
-        /// previa los pasa a INACTIVO con una baja por MORA de hoy, desde la que corre el plazo del
-        /// reingreso. Devuelve los socios dados de baja (lista vacía si no había ninguno).
-        /// </summary>
-        [HttpPost("morosidad/bajas")]
-        public async Task<IActionResult> DarDeBajaMorososAsync()
-        {
-            return Ok(await _socioUseCase.DarDeBajaMorososAsync());
         }
 
         /// <summary>

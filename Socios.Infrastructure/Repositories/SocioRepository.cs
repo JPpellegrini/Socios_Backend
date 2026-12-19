@@ -108,16 +108,16 @@ namespace Socios.Infrastructure.Repositories
 
         public async Task<List<SocioMorosoDto>> ListarMorososAsync(DateTime hoy, int minimoMeses)
         {
-            var hoyFecha = hoy.Date;
-
-            // Períodos (año*100+mes) adeudados por entidad. Regla de vencimiento del cobro
-            // (MontoCuotaACobrar.EstaVencida): VENCIDA guardada, o PENDIENTE con el vencimiento
-            // anterior a hoy. Si cambia la regla, cambiarla acá también.
+            // Períodos (año*100+mes) adeudados por entidad: cuotas impagas de meses anteriores al
+            // mes en curso. No depende del vencimiento ni del día en que se genere: en julio, quien
+            // no pagó de enero a junio adeuda 6 meses.
+            var periodoActual = hoy.Year * 100 + hoy.Month;
             var periodos = await (
                 from c in _context.Cuotas
                 join tc in _context.TiposCuotas on c.Id_TipoCuota equals tc.Id_TipoCuota
                 where (tc.Concepto == "SOCIO" || tc.Concepto == "SEPELIO")
-                    && (c.Estado == "VENCIDA" || (c.Estado == "PENDIENTE" && c.FechaVencimiento < hoyFecha))
+                    && (c.Estado == "PENDIENTE" || c.Estado == "VENCIDA")
+                    && c.Anio_Periodo * 100 + c.Mes_Periodo < periodoActual
                 select new { c.Id_Entidad, Periodo = c.Anio_Periodo * 100 + c.Mes_Periodo }
             ).Distinct().AsNoTracking().ToListAsync();
 

@@ -68,6 +68,9 @@ namespace Socios.Api.Controllers
         /// si el socio tiene sepelio y el mes es actual o futuro, la de sepelio según su plan
         /// y edad. Las que ya existen se omiten. A los socios con errores de carga no se les
         /// genera ninguna cuota y se informan en el resultado (no cortan el proceso).
+        /// Antes de generar, da de baja por morosidad (INACTIVO + baja MORA de hoy) a los socios que
+        /// adeudan 6 meses o más anteriores al actual: no se les generan cuotas y se informan en
+        /// sociosDadosDeBaja.
         ///   - Validaciones de formato                       → 400 (via [ApiController]).
         ///   - Vencimiento no futuro / falta config. SOCIO   → 409 (ReglaNegocioException).
         /// </summary>

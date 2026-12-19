@@ -18,7 +18,8 @@ namespace Socios.Application.DTOs
     }
 
     /// <summary>
-    /// Socios que hoy serían dados de baja por morosidad (vista previa del proceso). No modifica nada.
+    /// Socios que hoy cumplen la condición de baja por morosidad: los que la próxima generación
+    /// masiva de cuotas dará de baja. No modifica nada.
     /// </summary>
     public class SociosMorososDto
     {
@@ -29,14 +30,5 @@ namespace Socios.Application.DTOs
 
         public List<SocioMorosoDto> Socios { get; set; } = new();
         public int Cantidad => Socios.Count;
-    }
-
-    /// <summary>Resultado del proceso de baja por morosidad.</summary>
-    public class BajaMorosidadResultadoDto
-    {
-        public string Mensaje { get; set; } = null!;
-        public DateTime FechaBaja { get; set; }
-        public List<SocioMorosoDto> SociosDadosDeBaja { get; set; } = new();
-        public int Cantidad => SociosDadosDeBaja.Count;
     }
 }

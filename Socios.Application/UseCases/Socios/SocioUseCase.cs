@@ -232,11 +232,10 @@ namespace Socios.Application.UseCases.Socios
         }
 
         /// <summary>
-        /// Meses adeudados (con cuotas de socio o sepelio vencidas e impagas) a partir de los cuales
-        /// el proceso de morosidad da de baja al socio.
+        /// Meses adeudados (anteriores al actual, con cuotas de socio o sepelio impagas) a partir de
+        /// los cuales la generación masiva de cuotas da de baja al socio por morosidad.
         /// </summary>
         public const int MesesMorosidadParaBaja = 6;
-        private const string MotivoMora = "MORA";
 
         public async Task<SociosMorososDto> ListarMorososAsync()
         {
@@ -247,49 +246,6 @@ namespace Socios.Application.UseCases.Socios
                 MesesParaBaja = MesesMorosidadParaBaja,
                 Socios = await _socios.ListarMorososAsync(hoy, MesesMorosidadParaBaja)
             };
-        }
-
-        /// <summary>
-        /// Proceso de baja por morosidad (lo ejecuta el usuario desde un botón). A cada socio ACTIVO
-        /// que hoy adeuda <see cref="MesesMorosidadParaBaja"/> meses o más (con cuotas de socio o
-        /// sepelio vencidas e impagas) lo pasa a INACTIVO y le registra una baja por MORA con fecha
-        /// de hoy, igual que la baja manual. Desde esa fecha corre el plazo del reingreso
-        /// (SocioReingresoUseCase). Todo se confirma junto, en una sola transacción.
-        /// </summary>
-        public async Task<BajaMorosidadResultadoDto> DarDeBajaMorososAsync()
-        {
-            var hoy = DateTime.Today;
-            var morosos = await _socios.ListarMorososAsync(hoy, MesesMorosidadParaBaja);
-
-            var idTipoSocio = await _tiposEntidad.ObtenerIdPorNombreAsync("Socio")
-                ?? throw new InvalidOperationException("No está configurado el tipo de entidad 'Socio'.");
-
-            var resultado = new BajaMorosidadResultadoDto { FechaBaja = hoy };
-            foreach (var moroso in morosos)
-            {
-                var entidadTipo = await _entidadesTipo.ObtenerPorEntidadYTipoAsync(moroso.IdEntidad, idTipoSocio);
-
-                // Si entre la consulta y ahora ya se dio de baja (otro proceso), se omite.
-                if (entidadTipo is null || entidadTipo.Estado == "INACTIVO")
-                    continue;
-
-                entidadTipo.Estado = "INACTIVO";
-                _entidadesBaja.Agregar(new EntidadBaja
-                {
-                    Id_EntidadTipo = entidadTipo.Id_EntidadTipo,
-                    Fecha_Baja = hoy,
-                    Motivo = MotivoMora
-                });
-                resultado.SociosDadosDeBaja.Add(moroso);
-            }
-
-            if (resultado.SociosDadosDeBaja.Count > 0)
-                await _unitOfWork.GuardarCambiosAsync();
-
-            resultado.Mensaje = resultado.SociosDadosDeBaja.Count == 0
-                ? "No hay socios para dar de baja por morosidad."
-                : $"Se dio de baja por morosidad a {resultado.SociosDadosDeBaja.Count} socio(s).";
-            return resultado;
         }
 
         /// <summary>Agrega los teléfonos y (si hay) los emails como contactos de la entidad.</summary>
