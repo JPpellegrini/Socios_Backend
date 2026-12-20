@@ -9,7 +9,7 @@ namespace Socios.Application.Interfaces
         /// <summary>
         /// Dar de baja un colabordor por IdEntidadTipo.
         /// </summary>
-        Task<bool> BajaAsync(int idEntidadTipo, string motivo);
+        Task BajaAsync(ColaboradorBajaDto dto);
 
         /// <summary>Da de alta un colaborador y devuelve el Id generado.</summary>
         Task<int> CrearAsync(ColaboradorCrearDto dto);

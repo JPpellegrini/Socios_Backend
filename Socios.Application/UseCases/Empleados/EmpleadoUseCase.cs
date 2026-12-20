@@ -9,15 +9,21 @@ namespace Socios.Application.UseCases.Empleados
     {
         private readonly IEmpleadoRepository _empleados;
         private readonly IContactoRepository _contactos;
+        private readonly IEntidadRepository _entidades;
+        private readonly ICiudadRepository _ciudades;
         private readonly IUnitOfWork _unitOfWork;
 
         public EmpleadoUseCase(
             IEmpleadoRepository empleados,
             IContactoRepository contactos,
+            IEntidadRepository entidades,
+            ICiudadRepository ciudades,
             IUnitOfWork unitOfWork)
         {
             _empleados = empleados;
             _contactos = contactos;
+            _entidades = entidades;
+            _ciudades = ciudades;
             _unitOfWork = unitOfWork;
         }
 
@@ -73,14 +79,21 @@ namespace Socios.Application.UseCases.Empleados
         }
 
         /// <summary>
-        /// Visualizar empleado
+        /// Detalle de un empleado (activo o dado de baja). Devuelve null si la entidad no existe
+        /// o nunca fue empleado.
         /// </summary>
         public async Task<EmpleadoDto?> VisualizarAsync(int idEntidad)
         {
-            var entidad = await _empleados.ObtenerPorIdAsync(idEntidad);
+            // Una entidad puede tener más de un registro de tipo "Empleado": vale el último.
+            var entidadTipo = await _empleados.ObtenerUltimoEntidadTipoAsync(idEntidad);
+            if (entidadTipo is null)
+                return null;
 
+            var entidad = await _empleados.ObtenerPorIdAsync(idEntidad);
             if (entidad is null)
                 return null;
+
+            var contactos = await _contactos.ObtenerPorEntidadAsync(idEntidad);
 
             return new EmpleadoDto
             {
@@ -89,56 +102,86 @@ namespace Socios.Application.UseCases.Empleados
                 CuitCuil = entidad.CuitCuil,
                 Nombre = entidad.Nombre,
                 Apellido = entidad.Apellido,
+                Sexo = entidad.Sexo,
                 Nacimiento = entidad.Nacimiento,
                 Calle = entidad.Calle,
                 Altura = entidad.Altura,
                 Observacion = entidad.Observacion,
-                Ciudad = entidad.Ciudad
+                Ciudad = entidad.Ciudad,
+                Telefonos = contactos.Where(c => c.Tipo == "TELEFONO").Select(c => c.ContactoEntidad).ToList(),
+                Emails = contactos.Where(c => c.Tipo == "MAIL").Select(c => c.ContactoEntidad).ToList(),
+                Estado = entidadTipo.Estado,
+                FechaAlta = entidadTipo.Fecha_Alta
             };
         }
+
         /// <summary>
-        /// Baja de empleado
+        /// Baja de empleado por Id de entidad (el mismo que usan la modificación y la
+        /// reactivación): pasa a INACTIVO y registra la baja con la fecha de hoy y el motivo.
+        ///   - La entidad no es empleado → 404 (RecursoNoEncontradoException).
+        ///   - Ya estaba dado de baja    → 409 (ReglaNegocioException).
         /// </summary>
-        public async Task<bool> BajaAsync(int idEntidadTipo, string motivo)
+        public async Task BajaAsync(EmpleadoBajaDto dto)
         {
-            var entidadTipo = await _empleados.ObtenerEntidadTipoAsync(idEntidadTipo);
+            // Una entidad puede tener más de un registro de tipo "Empleado": vale el último.
+            var entidadTipo = await _empleados.ObtenerUltimoEntidadTipoAsync(dto.IdEntidad!.Value)
+                ?? throw new RecursoNoEncontradoException("No se encontró un empleado para la entidad indicada.");
 
-            if (entidadTipo is null || entidadTipo.Estado == "INACTIVO")
-                return false;
+            if (entidadTipo.Estado == "INACTIVO")
+                throw new ReglaNegocioException("El empleado ya está dado de baja.");
 
-            // 1. Cambiar estado
             entidadTipo.Estado = "INACTIVO";
-            _empleados.ActualizarEntidadTipo(entidadTipo);
-
-            // 2. Registrar baja en tabla EntidadesBaja
-            var baja = new EntidadBaja
+            await _empleados.RegistrarBajaAsync(new EntidadBaja
             {
-                Id_EntidadTipo = idEntidadTipo,
-                Fecha_Baja = DateTime.Now,
-                Motivo = motivo
-            };
-            await _empleados.RegistrarBajaAsync(baja);
+                Id_EntidadTipo = entidadTipo.Id_EntidadTipo,
+                Fecha_Baja = DateTime.Today,
+                Motivo = dto.Motivo.Trim()
+            });
 
-            // 3. Guardar cambios
             await _unitOfWork.GuardarCambiosAsync();
-
-            return true;
         }
 
         /// <summary>
-        /// Modificar empleado
+        /// Modificar empleado.
+        ///   - La entidad no existe o nunca fue empleado → 404.
+        ///   - La ciudad indicada no existe              → 404.
+        ///   - DNI o CUIT/CUIL de otra persona            → 409.
         /// </summary>
         public async Task ModificarAsync(EmpleadoModificarDto dto)
         {
-            var entidad = await _empleados.ObtenerPorIdAsync(dto.IdEntidad)
-                ?? throw new InvalidOperationException("No se encontró el empleado indicado.");
+            if (await _empleados.ObtenerUltimoEntidadTipoAsync(dto.IdEntidad) is null)
+                throw new RecursoNoEncontradoException("No se encontró un empleado para la entidad indicada.");
 
-            // Datos personales
+            var entidad = await _empleados.ObtenerPorIdAsync(dto.IdEntidad)
+                ?? throw new RecursoNoEncontradoException("No se encontró un empleado para la entidad indicada.");
+
+            if (dto.IdCiudad.HasValue && await _ciudades.GetByIdAsync(dto.IdCiudad.Value) is null)
+                throw new RecursoNoEncontradoException($"No existe la ciudad con el Id {dto.IdCiudad.Value}.");
+
+            // DNI y CUIT/CUIL se pueden cambiar, pero no pueden pertenecer a otra persona.
             if (!string.IsNullOrWhiteSpace(dto.Dni))
-                entidad.Dni = dto.Dni.Trim();
+            {
+                var dni = dto.Dni.Trim();
+                if (dni != entidad.Dni)
+                {
+                    var otra = await _entidades.ObtenerPorDniAsync(dni);
+                    if (otra is not null && otra.Id_Entidad != entidad.Id_Entidad)
+                        throw new ReglaNegocioException($"Ya existe otra persona registrada con el DNI {dni}.");
+                }
+                entidad.Dni = dni;
+            }
 
             if (!string.IsNullOrWhiteSpace(dto.CuitCuil))
-                entidad.CuitCuil = dto.CuitCuil.Trim();
+            {
+                var cuit = dto.CuitCuil.Trim();
+                if (cuit != entidad.CuitCuil)
+                {
+                    var otra = await _entidades.ObtenerPorCuitCuilAsync(cuit);
+                    if (otra is not null && otra.Id_Entidad != entidad.Id_Entidad)
+                        throw new ReglaNegocioException($"Ya existe otra persona registrada con el CUIT/CUIL {cuit}.");
+                }
+                entidad.CuitCuil = cuit;
+            }
 
             if (!string.IsNullOrWhiteSpace(dto.Nombre))
                 entidad.Nombre = dto.Nombre.Trim();

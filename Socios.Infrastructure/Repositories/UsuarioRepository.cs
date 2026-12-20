@@ -71,65 +71,34 @@ namespace Socios.Infrastructure.Repositories
                 .FirstOrDefaultAsync();
         }
 
-        public async Task<Usuario>CrearUsuarioAsync(UsuarioCrearDto dto)
+        public async Task<Usuario?> ObtenerPorIdAsync(int idUsuario)
         {
-            // 1. Hashear la contraseña
-            string passwordHasheada = BCrypt.Net.BCrypt.HashPassword(dto.Password);
-
-            // 2. Crear la entidad Usuario
-            var usuario = new Usuario
-            {
-                UsuarioNombre = dto.UsuarioNombre.ToUpper().Trim(),
-                Password = passwordHasheada,
-                Estado = dto.Estado.ToUpper().Trim(),
-                Id_Rol = dto.Id_Rol
-            };
-
-            // 3. Guardar en la base
-            _context.Usuarios.Add(usuario);
-            await _context.SaveChangesAsync();
-
-            return usuario;
+            return await _context.Usuarios
+                .Include(u => u.Rol)
+                .FirstOrDefaultAsync(u => u.Id_Usuario == idUsuario);
         }
 
-        public async Task<Usuario?> DarDeBajaUsuarioAsync(int idUsuario)
+        public async Task<bool> ExisteNombreAsync(string usuarioNombre, int? excluirIdUsuario = null)
         {
-            var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.Id_Usuario == idUsuario);
-            if (usuario == null) return null;
-
-            usuario.Estado = "INACTIVO";
-            await _context.SaveChangesAsync();
-
-            return usuario;
+            var nombre = usuarioNombre.Trim().ToUpper();
+            return await _context.Usuarios.AnyAsync(u =>
+                u.UsuarioNombre.Trim().ToUpper() == nombre &&
+                (excluirIdUsuario == null || u.Id_Usuario != excluirIdUsuario));
         }
 
-        public async Task<Usuario?> ModificarUsuarioAsync(int idUsuario, UsuarioModificarDto dto)
+        public async Task<Rol?> ObtenerRolAsync(int idRol)
         {
-            var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.Id_Usuario == idUsuario);
-
-            if (usuario == null)
-                return null;
-
-            // Si viene nueva contraseña, la hasheamos
-            if (!string.IsNullOrEmpty(dto.Password))
-            {
-                usuario.Password = BCrypt.Net.BCrypt.HashPassword(dto.Password);
-            }
-
-            // Si viene nuevo rol, lo actualizamos
-            if (dto.Id_Rol.HasValue)
-            {
-                usuario.Id_Rol = dto.Id_Rol.Value;
-            }
-
-            // Si viene nuevo estado, lo actualizamos en mayúsculas
-            if (!string.IsNullOrEmpty(dto.Estado))
-            {
-                usuario.Estado = dto.Estado.ToUpper().Trim();
-            }
-
-            await _context.SaveChangesAsync();
-            return usuario;
+            return await _context.Roles.AsNoTracking().FirstOrDefaultAsync(r => r.Id_Rol == idRol);
         }
+
+        public async Task<int> ContarActivosConRolAsync(string rolNombre, int? excluirIdUsuario = null)
+        {
+            return await _context.Usuarios.CountAsync(u =>
+                u.Estado.Trim().ToUpper() == "ACTIVO" &&
+                u.Rol.RolNombre == rolNombre &&
+                (excluirIdUsuario == null || u.Id_Usuario != excluirIdUsuario));
+        }
+
+        public void Agregar(Usuario usuario) => _context.Usuarios.Add(usuario);
     }
 }

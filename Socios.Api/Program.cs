@@ -126,6 +126,7 @@ builder.Services.AddScoped<IPrestacionUseCase, PrestacionUseCase>();
 builder.Services.AddScoped<INichoUseCase, NichoUseCase>();
 builder.Services.AddScoped<IColaboradorUseCase, ColaboradorUseCase>();
 builder.Services.AddScoped<IEmpleadoUseCase, EmpleadoUseCase>();
+builder.Services.AddScoped<Socios.Application.UseCases.Usuarios.IUsuarioUseCase, Socios.Application.UseCases.Usuarios.UsuarioUseCase>();
 builder.Services.AddScoped<IConfiguracionCuotaUseCase, ConfiguracionCuotaUseCase>();
 builder.Services.AddScoped<ICuotaUseCase, CuotaUseCase>();
 builder.Services.AddScoped<ISocioUseCase, SocioUseCase>();
