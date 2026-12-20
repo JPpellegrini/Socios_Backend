@@ -19,13 +19,13 @@ namespace Socios.Api.Controllers
         }
 
         /// <summary>
-        /// Busca entidad según el criterio especificado (DNI).
-        /// Filtros (todos opcionales):
-        ///   - busqueda: coincidencia exacta por dni
+        /// Busca una entidad por DNI exacto (query string: ?dni=30123456), para autocompletar
+        /// datos antes de un alta.
+        ///   - dni faltante o con formato inválido → 400.
+        ///   - Sin coincidencia                    → 404.
         /// </summary>
-        
         [HttpGet]
-        public async Task<IActionResult> BuscarEntidadAsync([FromBody] EntidadFiltroDto filtro)
+        public async Task<IActionResult> BuscarEntidadAsync([FromQuery] EntidadFiltroDto filtro)
         {
             var entidad = await _entidadRepository.BuscarAsync(filtro);
 

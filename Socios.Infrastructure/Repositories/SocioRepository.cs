@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Socios.Application.DTOs;
 using Socios.Application.Interfaces;
+using Socios.Application.Utilidades;
 using Socios.Domain.Entities;
 using Socios.Infrastructure.Context;
 using System.Collections.Generic;
@@ -19,26 +20,16 @@ namespace Socios.Infrastructure.Repositories
 
         public async Task<List<SocioListadoDto>> BuscarAsync(SocioFiltroDto filtro)
         {
-            // El Estado del socio vive en EntidadTipo (fila cuyo tipo es "Socio"),
-            // mientras que Nombre/Apellido/Dni viven en Entidad.
-            // Se asume una fila EntidadTipo de tipo "Socio" por entidad; un socio sin
-            // esa fila no se lista (join interno, coherente con el modelo de datos).
+            // El Estado del socio vive en EntidadTipo (fila tipo Socio, Id_Tipo = 1, igual que en el
+            // resto de las consultas de socios), mientras que Nombre/Apellido/Dni viven en Entidad.
+            // Se filtra por Id y no por el nombre del tipo, que en la base está en mayúsculas.
+            // Un socio sin esa fila no se lista (join interno, coherente con el modelo de datos).
             var query =
                 from s in _context.Socios
                 join e in _context.Entidades on s.Id_Entidad equals e.Id_Entidad
                 join et in _context.EntidadTipos on e.Id_Entidad equals et.Id_Entidad
-                join t in _context.TiposEntidad on et.Id_Tipo equals t.Id_Tipo
-                where t.NombreTipoEntidad == "Socio"
+                where et.Id_Tipo == 1
                 select new { s, e, et };
-
-            var busqueda = filtro.Busqueda?.Trim();
-            if (!string.IsNullOrEmpty(busqueda))
-            {
-                var patron = $"%{busqueda}%";
-                query = query.Where(x =>
-                    (x.e.Nombre != null && EF.Functions.ILike(x.e.Nombre, patron)) ||
-                    (x.e.Apellido != null && EF.Functions.ILike(x.e.Apellido, patron)));
-            }
 
             var dni = filtro.Dni?.Trim();
             if (!string.IsNullOrEmpty(dni))
@@ -52,14 +43,34 @@ namespace Socios.Infrastructure.Repositories
                 query = query.Where(x => x.et.Estado == "ACTIVO");
             }
 
-            return await query.Select(x => new SocioListadoDto
-            {
-                IdSocio = x.s.Id_Socio,
-                Nombre = x.e.Nombre,
-                Apellido = x.e.Apellido,
-                Dni = x.e.Dni,
-                Estado = x.et.Estado
-            }).ToListAsync();
+            var socios = await query
+                .OrderBy(x => x.e.Apellido).ThenBy(x => x.e.Nombre).ThenBy(x => x.s.Id_Socio)
+                .Select(x => new SocioListadoDto
+                {
+                    IdSocio = x.s.Id_Socio,
+                    Nombre = x.e.Nombre,
+                    Apellido = x.e.Apellido,
+                    Dni = x.e.Dni,
+                    Estado = x.et.Estado
+                }).AsNoTracking().ToListAsync();
+
+            var busqueda = filtro.Busqueda?.Trim();
+            if (string.IsNullOrEmpty(busqueda))
+                return socios;
+
+            // busqueda: se compara en memoria, igual que en colaboradores, sin distinguir mayúsculas
+            // ni tildes ("Gomez" encuentra "GÓMEZ"; la base no ignora tildes sin la extensión
+            // unaccent). Cada palabra tiene que aparecer en el nombre o el apellido, en cualquier
+            // orden ("Pérez Juan", "Juan Pérez", "Pérez, Juan"). También busca en el DNI,
+            // comparando solo los dígitos ("30.123" encuentra 30123456).
+            var palabras = TextoBusqueda.ClaveComparacion(busqueda.Replace(',', ' '))
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var digitos = new string(busqueda.Where(char.IsDigit).ToArray());
+
+            return socios.Where(s =>
+                    TextoBusqueda.ContieneTodas($"{s.Nombre} {s.Apellido}", palabras) ||
+                    (digitos.Length > 0 && s.Dni != null && s.Dni.Contains(digitos)))
+                .ToList();
         }
 
         public async Task<List<SocioAsignableNichoDto>> BuscarAsignablesNichoAsync(string? busqueda)

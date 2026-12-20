@@ -26,14 +26,15 @@ namespace Socios.Api.Controllers
         }
 
         /// <summary>
-        /// Lista los socios para la pantalla "Socios".
-        /// Filtros (todos opcionales, combinados con AND):
-        ///   - busqueda: coincidencia parcial por Nombre o Apellido.
+        /// Lista los socios para la pantalla "Socios", ordenados por apellido y nombre.
+        /// Filtros por query string (todos opcionales, combinados con AND):
+        ///   - busqueda: coincidencia parcial por Nombre, Apellido o DNI.
         ///   - dni: coincidencia parcial por DNI.
         ///   - incluirInactivos: false (default) solo ACTIVOS; true incluye INACTIVOS.
+        /// Sin resultados → 200 con la lista vacía.
         /// </summary>
         [HttpGet]
-        public async Task<IActionResult> BuscarSociosAsync([FromBody] SocioFiltroDto filtro)
+        public async Task<IActionResult> BuscarSociosAsync([FromQuery] SocioFiltroDto filtro)
         {
             var socios = await _socioRepository.BuscarAsync(filtro);
 

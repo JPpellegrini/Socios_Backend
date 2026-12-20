@@ -6,7 +6,7 @@ namespace Socios.Application.DTOs
     /// </summary>
     public class SocioFiltroDto
     {
-        /// <summary>Texto que busca (contiene) por Nombre o Apellido.</summary>
+        /// <summary>Texto que busca (contiene) por Nombre, Apellido o DNI.</summary>
         public string? Busqueda { get; set; }
 
         /// <summary>Texto que busca (contiene) por DNI.</summary>
