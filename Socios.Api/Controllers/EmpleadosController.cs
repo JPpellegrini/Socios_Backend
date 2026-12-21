@@ -30,9 +30,11 @@ namespace Socios.API.Controllers
         }
 
         /// <summary>
-        /// Visualizar un empleado por IdEntidad
+        /// Detalle de un empleado por Id de entidad, activo o dado de baja: datos personales,
+        /// domicilio, teléfonos, emails, estado y fecha de alta.
+        ///   - La entidad no existe o nunca fue empleado → 404.
         /// </summary>
-        [HttpGet("{id}")]
+        [HttpGet("{id:int}")]
         public async Task<IActionResult> ObtenerEmpleadoAsync(int id)
         {
             var empleado = await _empleados.VisualizarAsync(id);
@@ -43,26 +45,31 @@ namespace Socios.API.Controllers
             return Ok(empleado);
         }
 
-        [HttpPut("baja/{idEntidadTipo}")]
-        public async Task<IActionResult> DarDeBajaEmpleadoAsync(int idEntidadTipo, [FromBody] EmpleadoBajaDto dto)
+        /// <summary>
+        /// Da de baja un empleado: recibe el Id de la entidad y el motivo; pasa a INACTIVO y
+        /// registra la baja con la fecha de hoy.
+        ///   - Validaciones de formato  → 400.
+        ///   - La entidad no es empleado → 404.
+        ///   - Ya estaba dado de baja    → 409.
+        /// </summary>
+        [HttpPost("baja")]
+        public async Task<IActionResult> DarDeBajaEmpleadoAsync([FromBody] EmpleadoBajaDto dto)
         {
-            var resultado = await _empleados.BajaAsync(idEntidadTipo, dto.Motivo);
+            await _empleados.BajaAsync(dto);
 
-            if (!resultado)
-                return NotFound(new { mensaje = $"No se encontró el empleado con IdEntidadTipo {idEntidadTipo} o ya estaba inactivo." });
-
-            return Ok(new { mensaje = $"Empleado dado de baja correctamente con motivo: {dto.Motivo}" });
+            return Ok(new { mensaje = "El empleado fue dado de baja correctamente." });
         }
 
         /// <summary>
-        /// Modificar empleado
+        /// Modificar empleado. Solo cambia los datos informados; teléfonos y emails reemplazan
+        /// a los actuales.
+        ///   - Validaciones de formato                   → 400.
+        ///   - La entidad no es empleado / ciudad inexistente → 404.
+        ///   - DNI o CUIT/CUIL de otra persona             → 409.
         /// </summary>
         [HttpPut("modificar")]
         public async Task<IActionResult> ModificarEmpleadoAsync([FromBody] EmpleadoModificarDto dto)
         {
-            if (!ModelState.IsValid)
-                return BadRequest(ModelState);
-
             await _empleados.ModificarAsync(dto);
 
             return Ok(new { mensaje = $"Empleado {dto.IdEntidad} modificado correctamente." });

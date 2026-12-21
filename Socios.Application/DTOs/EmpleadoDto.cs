@@ -17,5 +17,11 @@ namespace Socios.Application.DTOs
         public string? Observacion { get; set; }
         public List<string> Telefonos { get; set; } = new();
         public List<string> Emails { get; set; } = new();
+
+        /// <summary>Estado como empleado: ACTIVO o INACTIVO. Solo en el detalle.</summary>
+        public string? Estado { get; set; }
+
+        /// <summary>Fecha de alta como empleado. Solo en el detalle.</summary>
+        public DateTime? FechaAlta { get; set; }
     }
 }

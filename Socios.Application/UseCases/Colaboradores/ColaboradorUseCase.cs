@@ -68,32 +68,28 @@ namespace Socios.Application.UseCases.Colaboradores
             }).ToList();
         }
         /// <summary>
-        /// Baja de empleado
+        /// Baja de colaborador por Id de entidad (el mismo que usan la modificación y la
+        /// reactivación): pasa a INACTIVO y registra la baja con la fecha de hoy y el motivo.
+        ///   - La entidad no es colaborador → 404 (RecursoNoEncontradoException).
+        ///   - Ya estaba dado de baja        → 409 (ReglaNegocioException).
         /// </summary>
-        public async Task<bool> BajaAsync(int idEntidadTipo, string motivo)
+        public async Task BajaAsync(ColaboradorBajaDto dto)
         {
-            var entidadTipo = await _colaboradores.ObtenerEntidadTipoAsync(idEntidadTipo);
+            var entidadTipo = await _entidadesTipo.ObtenerPorEntidadYTipoAsync(dto.IdEntidad!.Value, IdTipoColaborador)
+                ?? throw new RecursoNoEncontradoException("No se encontró un colaborador para la entidad indicada.");
 
-            if (entidadTipo is null || entidadTipo.Estado == "INACTIVO")
-                return false;
+            if (entidadTipo.Estado == "INACTIVO")
+                throw new ReglaNegocioException("El colaborador ya está dado de baja.");
 
-            // 1. Cambiar estado
             entidadTipo.Estado = "INACTIVO";
-            _colaboradores.ActualizarEntidadTipo(entidadTipo);
-
-            // 2. Registrar baja en tabla EntidadesBaja
-            var baja = new EntidadBaja
+            await _colaboradores.RegistrarBajaAsync(new EntidadBaja
             {
-                Id_EntidadTipo = idEntidadTipo,
-                Fecha_Baja = DateTime.Now,
-                Motivo = motivo
-            };
-            await _colaboradores.RegistrarBajaAsync(baja);
+                Id_EntidadTipo = entidadTipo.Id_EntidadTipo,
+                Fecha_Baja = DateTime.Today,
+                Motivo = dto.Motivo.Trim()
+            });
 
-            // 3. Guardar cambios
             await _unitOfWork.GuardarCambiosAsync();
-
-            return true;
         }
 
         /// <summary>

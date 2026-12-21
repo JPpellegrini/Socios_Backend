@@ -33,17 +33,19 @@ namespace Socios.Api.Controllers
         }
 
 
-        [HttpPut("baja/{idEntidadTipo}")]
-        public async Task<IActionResult> DarDeBajaEmpleadoAsync(int idEntidadTipo, [FromBody] ColaboradorBajaDto dto)
+        /// <summary>
+        /// Da de baja un colaborador: recibe el Id de la entidad y el motivo; pasa a INACTIVO y
+        /// registra la baja con la fecha de hoy.
+        ///   - Validaciones de formato     → 400.
+        ///   - La entidad no es colaborador → 404.
+        ///   - Ya estaba dado de baja       → 409.
+        /// </summary>
+        [HttpPost("baja")]
+        public async Task<IActionResult> DarDeBajaColaboradorAsync([FromBody] ColaboradorBajaDto dto)
         {
-            var resultado = await _colaboradores.BajaAsync(idEntidadTipo, dto.Motivo);
+            await _colaboradores.BajaAsync(dto);
 
-            if (!resultado)
-                return NotFound(new { mensaje = $"No se encontró el colaborador con IdEntidadTipo {idEntidadTipo} o ya estaba inactivo." });
-
-            return Ok(new { mensaje = $"Colaborador dado de baja correctamente con motivo: {dto.Motivo}" });
-
-
+            return Ok(new { mensaje = "El colaborador fue dado de baja correctamente." });
         }
 
 

@@ -15,9 +15,9 @@ namespace Socios.Application.Interfaces
         Task<EmpleadoDto?> VisualizarAsync(int idEntidad);
 
         /// <summary>
-        /// Dar de baja un empleado por IdEntidadTipo.
+        /// Dar de baja un empleado por Id de entidad.
         /// </summary>
-        Task<bool> BajaAsync(int idEntidadTipo, string motivo);
+        Task BajaAsync(EmpleadoBajaDto dto);
 
         /// <summary>
         /// Modificar datos de un empleado existente.
